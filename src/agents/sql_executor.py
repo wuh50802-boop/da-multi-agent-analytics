@@ -14,8 +14,45 @@ from config import (
 logger = logging.getLogger(__name__)
 
 
+_SQL_BLOCK_PATTERN = re.compile(
+    r"```(?:sql)?\s*(.+?)```", re.IGNORECASE | re.DOTALL
+)
+
+
+def extract_sql(text):
+    """从模型回答中提取可执行的 SQL 语句。
+
+    tool calling 模式下模型经过多轮工具调用后，倾向于返回
+    "根据表结构，SQL 如下：```sql SELECT ...```" 这类带说明的文本；
+    原生模式下 prompt 要求只输出 SQL。两种形态都要能兜住，
+    否则说明文字会直接进 validate_sql 被拒绝。
+    """
+    if not text:
+        return ""
+
+    raw = str(text).strip()
+
+    # 1) 优先取 markdown 代码块内的内容
+    block = _SQL_BLOCK_PATTERN.search(raw)
+    if block:
+        raw = block.group(1).strip()
+
+    # 2) 定位第一个 SELECT，丢弃之前的自然语言前缀
+    match = re.search(r"\bSELECT\b", raw, re.IGNORECASE)
+    if match:
+        raw = raw[match.start():]
+
+    # 3) 按分号截断，只保留第一条语句（多条会被 validate_sql 判为违规）
+    if ";" in raw:
+        raw = raw.split(";", 1)[0]
+
+    return raw.strip()
+
+
 def validate_sql(sql):
     """检查 SQL 是否为允许执行的查询"""
+
+    sql = extract_sql(sql)
 
     if not sql or not sql.strip():
         raise ValueError("SQL 不能为空")

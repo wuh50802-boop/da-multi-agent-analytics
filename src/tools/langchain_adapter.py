@@ -28,9 +28,20 @@ logger = logging.getLogger(__name__)
 MODEL_NAME = "deepseek-flash"
 MAX_TOOL_ROUNDS = 4
 
+# 轮次耗尽时的收敛指令：强制模型停止调工具、直接产出 SQL
+FORCE_FINAL_INSTRUCTION = (
+    "以上为工具检索过程。现在停止调用工具，"
+    "基于已获取的信息直接输出最终 SQL："
+    "只输出一条 SELECT 语句，不要解释，不要 markdown 代码块。"
+)
 
-def get_chat_model():
-    """构造绑定只读工具的 DeepSeek ChatOpenAI 实例。"""
+
+def get_chat_model(bind_tools_enabled=True):
+    """构造 DeepSeek ChatOpenAI 实例。
+
+    bind_tools_enabled=False 时返回不绑定工具的裸模型，
+    用于轮次耗尽后的强制收敛（此时模型必须直接产出答案）。
+    """
     if not DEEPSEEK_API_KEY:
         raise ValueError("未配置 DEEPSEEK_API_KEY，请检查 .env 文件")
 
@@ -40,7 +51,43 @@ def get_chat_model():
         base_url="https://api.deepseek.com",
         temperature=0,
     )
+    if not bind_tools_enabled:
+        return llm
     return llm.bind_tools(get_tools(stage="pre_approval"))
+
+
+def _record_usage(response, task_id):
+    """把单次模型调用的 token 用量写入 llm_usage_logs。"""
+    usage = response.usage_metadata or {}
+    prompt_tokens = usage.get("input_tokens", 0)
+    completion_tokens = usage.get("output_tokens", 0)
+    save_usage_log(
+        task_id=task_id,
+        agent_name="tool_agent",
+        model_name=MODEL_NAME,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=prompt_tokens + completion_tokens,
+    )
+
+
+def _force_final_answer(messages, task_id=None):
+    """轮次耗尽兜底：换不绑工具的模型，强制输出最终 SQL。
+
+    不能直接返回一句"轮次已达上限"——那句话会被当成 SQL 送进
+    validate_sql，导致整条问数链路失败。
+    """
+    if task_id is not None and not check_task_budget(task_id):
+        raise BudgetExceededError(
+            f"任务 {task_id} 已超过预算，停止 tool calling"
+        )
+
+    model = get_chat_model(bind_tools_enabled=False)
+    response = model.invoke(
+        list(messages) + [HumanMessage(content=FORCE_FINAL_INSTRUCTION)]
+    )
+    _record_usage(response, task_id)
+    return response.content or ""
 
 
 def chat_with_tools(
@@ -73,18 +120,7 @@ def chat_with_tools(
             )
 
         response = model.invoke(messages)
-
-        usage = response.usage_metadata or {}
-        prompt_tokens = usage.get("input_tokens", 0)
-        completion_tokens = usage.get("output_tokens", 0)
-        save_usage_log(
-            task_id=task_id,
-            agent_name="tool_agent",
-            model_name=MODEL_NAME,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            total_tokens=prompt_tokens + completion_tokens,
-        )
+        _record_usage(response, task_id)
 
         tool_calls = response.tool_calls or []
         messages.append(response)
@@ -120,7 +156,9 @@ def chat_with_tools(
                 ToolMessage(content=str(result), tool_call_id=call_id)
             )
     else:
-        final_answer = "工具调用轮次已达上限，请简化问题后重试。"
-        logger.warning("tool calling 达到最大轮次：%s", max_rounds)
+        logger.warning(
+            "tool calling 达到最大轮次（%s），转入无工具强制收敛", max_rounds
+        )
+        final_answer = _force_final_answer(messages, task_id=task_id)
 
     return final_answer

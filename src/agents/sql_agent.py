@@ -10,12 +10,14 @@ from config import ALLOWED_TABLES, ENABLE_TOOL_CALLING
 logger = logging.getLogger(__name__)
 
 
-def generate_sql(question, task_id=None, knowledge=None, use_tools=None):
+def generate_sql(question, task_id=None, knowledge=None, use_tools=None,
+                 trace_id=None):
     """根据用户问题生成 SQL。
 
     优先使用元数据字典中的真实表结构（治理驱动），
     字典未采集时回退到静态提示词。
     knowledge 为 RAG 检索命中的业务口径片段，注入后模型须优先遵守。
+    trace_id 用于把 tool calling 的工具调用写入同一条链路审计。
     """
 
     system_prompt = SQL_GENERATOR_SYSTEM_PROMPT
@@ -39,8 +41,9 @@ def generate_sql(question, task_id=None, knowledge=None, use_tools=None):
         system_prompt += format_knowledge_hits(knowledge)
         logger.info("SQL 提示词已注入 %s 条业务口径", len(knowledge))
 
-    # Tool calling 增强模式（方案 B）：模型可自主调用只读工具补充信息。
-    # 只暴露只读工具，不触碰人工审批门禁；默认关闭，可按需开启。
+    # SQL 生成统一走 tool calling 主链路：模型可自主调用只读工具补充信息
+    # （表结构、业务口径、可用表清单），工具只读、不触碰人工审批门禁。
+    # ENABLE_TOOL_CALLING 不再是"模式开关"，而是链路异常时的可回滚降级开关。
     if use_tools is None:
         use_tools = ENABLE_TOOL_CALLING
 
@@ -51,10 +54,12 @@ def generate_sql(question, task_id=None, knowledge=None, use_tools=None):
             question=question,
             system_prompt=system_prompt,
             task_id=task_id,
+            trace_id=trace_id,
         )
-        logger.info("SQL 生成成功（tool calling 增强模式）")
+        logger.info("SQL 生成成功（tool calling 主链路）")
         return sql
 
+    # 降级路径：仅当 ENABLE_TOOL_CALLING=false 时启用，用于工具链路故障回退
     messages = [{"role": "user", "content": question}]
 
     sql = chat_with_deepseek(
@@ -64,5 +69,5 @@ def generate_sql(question, task_id=None, knowledge=None, use_tools=None):
         task_id=task_id
     )
 
-    logger.info("SQL 生成成功")
+    logger.info("SQL 生成成功（原生降级模式）")
     return sql

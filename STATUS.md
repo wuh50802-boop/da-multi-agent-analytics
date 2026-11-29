@@ -1,8 +1,8 @@
 # 项目状态交接文档
 
 > 用途：开启新一轮对话时，先读这份文档即可恢复上下文，无需翻历史对话。
-> 更新时间：2026-11-27（Agent 体系完善后）
-> 当前 HEAD：`a8e083c`
+> 更新时间：2026-11-29（tool calling 收敛为唯一主链路）
+> 当前 HEAD：见第 3 节最新一行
 
 ---
 
@@ -58,7 +58,7 @@ mock API → ODS → DWD → DIM → DWS → ADS
 | supervisor | `src/agents/supervisor.py` | 路由（sql/analysis/chat/clarification/reject）+ 问题补全 |
 | analysis_planner_agent | `.../analysis_planner_agent.py` | 分析规划（目标/指标/维度/策略） |
 | **knowledge_agent** | `.../knowledge_agent.py` | **RAG 检索业务口径，注入 SQL prompt** |
-| sql_agent | `.../sql_agent.py` | Text2SQL，支持 tool calling 增强开关 |
+| sql_agent | `.../sql_agent.py` | Text2SQL，**固定走 tool calling 主链路** |
 | report_agent | `.../report_agent.py` | 报告生成，支持 QA 返工意见注入 |
 | qa_agent | `.../qa_agent.py` | 质检，不通过触发返工（最多 2 次） |
 | chat_agent / clarification_agent | `src/agents/` | 闲聊 / 澄清 |
@@ -68,6 +68,8 @@ mock API → ODS → DWD → DIM → DWS → ADS
   1. **上下文管理**（`src/core/context_manager.py`）：字符截断 → token 估算预算（3000）+ 分层裁剪，优先级：当前任务 > 业务口径 > 对话 > 历史任务。
   2. **RAG 接入工作流**：SQL 生成前 `run_step("knowledge_retrieval", ...)` 检索，命中注入 `# Business Context`，走审计；失败降级为空不影响主流程。实测命中 3 条。
   3. **Tool calling**（`src/tools/`）：LangChain `ChatOpenAI` 指向 DeepSeek（OpenAI 兼容），`bind_tools` 绑定 3 个只读工具（查 Schema / 查字典 / RAG 检索）。**执行类工具刻意不暴露**，审批门禁不受影响。DeepSeek 真实 tool calling 已验证通过。
+     - **2026-11-29 收敛为唯一主链路**：删除 sql_agent 的 if/else 双模，统一走 `chat_with_tools`。`ENABLE_TOOL_CALLING` 语义从「模式开关」改为「链路故障时的可回滚降级开关」（默认 true，置 false 才回退原生 `chat_with_deepseek`）。
+     - 补两道防御：① `chat_with_tools` 轮次耗尽时不再返回提示语，改由 `_force_final_answer()` 换**不绑工具**的模型强制收敛出 SQL；② `sql_executor.extract_sql()` 从 markdown 代码块/说明文字中提取第一条 SELECT，避免说明文字直接进 `validate_sql` 被拒。
 
 ### 2.3 企业治理（`src/governance/`）
 
@@ -118,6 +120,7 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy git -C "D:/AI_Proj
 |---|---|---|
 | 分析内核 | Python FastAPI + 手写状态机，**不迁 LangGraph** | 迁移会破坏断点续跑/人工审批/租约心跳三大机制，且这些是简历核心资产 |
 | Tool calling | 方案 B：只引 LangChain 工具层，状态机不动 | 渐进引入，审批门禁不受影响 |
+| Tool calling 主链路 | **2026-11-29 收敛：只保留工具方案，删除双模分支** | 双模是过渡态；统一后 Agent 能力表述干净，且模型自行决定是否调工具，不调则成本≈原生 |
 | 调度 | APScheduler（非 n8n） | 已落地并验证 |
 | 向量库 | Chroma（嵌入式持久化） | 无需独立服务 |
 | 字段/表名 | 英文表名 + 中文字段名 | 用户已认可 |
@@ -127,20 +130,28 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy git -C "D:/AI_Proj
 
 ---
 
-## 5. 验证结果（2026-11-27）
+## 5. 验证结果
 
+### 2026-11-27（Agent 体系完善）
 - `python main.py`：ODS 1000 / DWD 1000 / 元数据 87 字段 / 清理 0 条 / 0.92s。
 - `python demo_a2.py`：端到端 `completed`，QA 通过，报告含表格 + GMV 占比 + 运营建议；15903 Token / 0.056 元。
 - 6 个步骤（含新增 `knowledge_retrieval`）全部 `completed` 落库，RAG 命中 3 条，审计有留痕。
 - 断点续跑、QA 返工循环、权限拦截、敏感词拦截、CSV 导出、RAG 三模式检索均验证通过。
 
+### 2026-11-29（tool calling 收敛后回归）
+- `python demo_a2.py`：端到端 `completed`，QA 通过，6 步骤全 `completed`；**16365 Token / ¥0.0628**（tool_agent 5146 Token / ¥0.0279）。
+- **模型首轮直接输出 SQL，零工具调用**——印证「prompt 已注入全表 Schema 时，工具只在信息装不下时才被触发」，此时成本≈原生 + 工具 schema 固定开销。
+- 返回的 SQL 为纯文本（无代码块、无解释），`extract_sql()` 本次未触发但已就绪。
+- `extract_sql()` 单测 5 种形态全通过：纯 SQL / ```sql 代码块 / 无语言标记代码块 / 前置说明文字 / 空串。
+- 轮次耗尽兜底单测通过：`max_rounds=1` 强制触发，返回 `SELECT COUNT(*) AS row_count FROM dws_kol_daily`，**不再返回「轮次已达上限」提示语**。
+
 ---
 
 ## 6. 下一步候选（按优先级）
 
-1. **补推 3 个本地提交**（网络问题，见第 3 节）。
-2. **启用 tool calling 增强模式**：`.env` 设 `ENABLE_TOOL_CALLING=true`，跑一次问数看模型自主调只读工具的效果（当前默认关闭，主流程稳定）。
-3. **RAG 效果演示**：上传一份"GMV 不含退款"口径文档，问数时观察 SQL 是否据此改写——这是简历上很有说服力的场景。
+1. **补推本地提交**（若遇网络问题，见第 3 节无代理推送命令）。
+2. **RAG 效果演示**：上传一份"GMV 不含退款"口径文档，问数时观察 SQL 是否据此改写——这是简历上很有说服力的场景。
+3. **构造工具真正被触发的场景**：把部分表结构从 prompt 里移出，只留表名，逼模型调 `get_table_schema`，用于对比「有工具/无工具」的 SQL 准确率差异。
 4. **简历提炼**（用户主动提再做）：AI 产品经理代表作，突出全链路、人工审批门禁、多 Agent 编排、治理闭环、成本管控。
 
 ---

@@ -14,6 +14,7 @@ import {
 import { useState, useEffect, useRef } from "react";
 import { apiRequest, getDateQueryString, buildDashboardUrl } from "./api";
 import { API_BASE_URL } from "./api";
+import GovernancePage from "./GovernancePage";
 function App() {
   // 用于防止重复请求的锁
   const retryLockRef = useRef(false);
@@ -50,6 +51,14 @@ function App() {
     { key: "report_generation", label: "报告生成" },
     { key: "qa_review", label: "质量检查" },
   ];
+
+  // 页面标题
+  const pageTitles = {
+    overview: "数据总览",
+    tasks: "任务管理",
+    agents: "Agent 分析",
+    governance: "治理台",
+  };
 
   // 任务详情
   const [selectedTask, setSelectedTask] = useState(null);
@@ -752,6 +761,14 @@ function App() {
             <span>◈</span>
             <span>Agent 分析</span>
           </div>
+
+          <div
+            className={`nav-item ${currentPage === "governance" ? "active" : ""}`}
+            onClick={() => setCurrentPage("governance")}
+          >
+            <span>⚙</span>
+            <span>治理台</span>
+          </div>
         </nav>
 
         <div className="sidebar-bottom">
@@ -765,13 +782,7 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <div>
-            <h2>
-              {currentPage === "overview"
-                ? "数据总览"
-                : currentPage === "tasks"
-                  ? "任务管理"
-                  : "Agent 分析"}
-            </h2>
+            <h2>{pageTitles[currentPage] || "数据总览"}</h2>
 
             <p>Multi-Agent 数据分析管理平台</p>
           </div>
@@ -1856,6 +1867,8 @@ function App() {
               </aside>
             </div>
           )}
+
+          {currentPage === "governance" && <GovernancePage />}
         </section>
       </main>
     </div>

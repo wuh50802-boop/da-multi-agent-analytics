@@ -14,7 +14,7 @@ from langchain_core.tools import tool
 
 from config import ALLOWED_TABLES
 from src.governance.metadata import get_schema_context
-from src.governance.rag import retrieve as rag_retrieve
+from src.agents.knowledge_agent import retrieve_business_context
 
 logger = logging.getLogger(__name__)
 
@@ -41,10 +41,9 @@ def search_business_docs(query: str) -> str:
     """
     if not query:
         return "查询内容为空。"
-    try:
-        hits = rag_retrieve(query, mode="hybrid")
-    except Exception:
-        return "知识库检索暂时不可用。"
+
+    # 统一走 knowledge_agent 入口，继承其异常降级与日志
+    hits = retrieve_business_context(query)
     if not hits:
         return "知识库中没有相关内容。"
     return "\n".join(

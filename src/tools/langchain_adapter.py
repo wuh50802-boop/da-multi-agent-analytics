@@ -26,7 +26,10 @@ from src.tools.registry import get_tools
 logger = logging.getLogger(__name__)
 
 MODEL_NAME = "deepseek-flash"
-MAX_TOOL_ROUNDS = 4
+
+# Prompt 不再预置表结构，模型需「列表 → 查表结构 → 查口径 → 出 SQL」，
+# 轮次上限相应放宽；超出后由 _force_final_answer 强制收敛。
+MAX_TOOL_ROUNDS = 6
 
 # 轮次耗尽时的收敛指令：强制模型停止调工具、直接产出 SQL
 FORCE_FINAL_INSTRUCTION = (

@@ -57,7 +57,7 @@ mock API → ODS → DWD → DIM → DWS → ADS
 |---|---|---|
 | supervisor | `src/agents/supervisor.py` | 路由（sql/analysis/chat/clarification/reject）+ 问题补全 |
 | analysis_planner_agent | `.../analysis_planner_agent.py` | 分析规划（目标/指标/维度/策略） |
-| **knowledge_agent** | `.../knowledge_agent.py` | **RAG 检索业务口径，注入 SQL prompt** |
+| **knowledge_agent** | `.../knowledge_agent.py` | 业务口径检索，作为 `search_business_docs` 工具的后端 |
 | sql_agent | `.../sql_agent.py` | Text2SQL，**固定走 tool calling 主链路** |
 | report_agent | `.../report_agent.py` | 报告生成，支持 QA 返工意见注入 |
 | qa_agent | `.../qa_agent.py` | 质检，不通过触发返工（最多 2 次） |
@@ -66,10 +66,11 @@ mock API → ODS → DWD → DIM → DWS → ADS
 - 编排：`src/core/workflow.py` 手写状态机，**不走 LangGraph**。含租约心跳、断点续跑（`run_step` 复用已完成步骤）、人工审批门禁、预算检查、审计。
 - 三个能力缺口**本轮已补齐**：
   1. **上下文管理**（`src/core/context_manager.py`）：字符截断 → token 估算预算（3000）+ 分层裁剪，优先级：当前任务 > 业务口径 > 对话 > 历史任务。
-  2. **RAG 接入工作流**：SQL 生成前 `run_step("knowledge_retrieval", ...)` 检索，命中注入 `# Business Context`，走审计；失败降级为空不影响主流程。实测命中 3 条。
+  2. **RAG 接入方式（2026-11-29 改为按需检索）**：不再预跑检索、不再注入 prompt。业务口径由模型在生成 SQL 时按需调用 `search_business_docs` 工具获取（内部走 `knowledge_agent.retrieve_business_context` → hybrid 检索 → 失败降级空列表）。`knowledge_retrieval` 工作流步骤与 `state["knowledge"]` 字段已移除。原因：预注入让工具永远不被触发，且表结构/口径一变就要改代码。
   3. **Tool calling**（`src/tools/`）：LangChain `ChatOpenAI` 指向 DeepSeek（OpenAI 兼容），`bind_tools` 绑定 3 个只读工具（查 Schema / 查字典 / RAG 检索）。**执行类工具刻意不暴露**，审批门禁不受影响。DeepSeek 真实 tool calling 已验证通过。
      - **2026-11-29 收敛为唯一主链路**：删除 sql_agent 的 if/else 双模，统一走 `chat_with_tools`。`ENABLE_TOOL_CALLING` 语义从「模式开关」改为「链路故障时的可回滚降级开关」（默认 true，置 false 才回退原生 `chat_with_deepseek`）。
      - 补两道防御：① `chat_with_tools` 轮次耗尽时不再返回提示语，改由 `_force_final_answer()` 换**不绑工具**的模型强制收敛出 SQL；② `sql_executor.extract_sql()` 从 markdown 代码块/说明文字中提取第一条 SELECT，避免说明文字直接进 `validate_sql` 被拒。
+     - **2026-11-29 清空 prompt 预置信息**：删除 `sql_generator.py` 里 6 张表的硬编码字段清单、删除 `sql_agent.py` 的动态 Schema 替换与业务口径拼接，改为 `# Tools` 行动指引。Prompt 现在只剩角色、指标规则、反引号约束、输出格式。`MAX_TOOL_ROUNDS` 4→6。**表结构与口径完全由模型运行时动态获取**，DDL 变更或新上传口径文档均无需改 Prompt。
 
 ### 2.3 企业治理（`src/governance/`）
 
@@ -145,13 +146,20 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy git -C "D:/AI_Proj
 - `extract_sql()` 单测 5 种形态全通过：纯 SQL / ```sql 代码块 / 无语言标记代码块 / 前置说明文字 / 空串。
 - 轮次耗尽兜底单测通过：`max_rounds=1` 强制触发，返回 `SELECT COUNT(*) AS row_count FROM dws_kol_daily`，**不再返回「轮次已达上限」提示语**。
 
+### 2026-11-29 清空 prompt 预置信息后回归
+- `python demo_a2.py`：端到端 `completed`，QA 通过，执行步骤由 7 个降为 6 个（`knowledge_retrieval` 移除）。
+- **模型自主调用工具 4 次 / 3 轮**：`list_allowed_tables` → `get_table_schema` + `search_business_docs`（同轮并行）→ `get_table_schema`（补查第二张表）→ 输出 SQL。
+- 产出 SQL 使用窗口函数（`SUM(...) OVER (PARTITION BY ...)`）计算占比与累计占比，比预置 schema 时的子查询版本更简洁；返回 12 行，QA 通过。
+- 成本对比：**16365 Token / ¥0.0628（预置信息、零工具调用）→ 17740 Token / ¥0.0506（无预置、4 次工具调用）**。Token 增 8.4%，但成本降 19.5%——input 单价远低于 output，且模型不再需要长推理。
+- 结论：**「把信息塞进 prompt」不等于省钱，反而抑制了工具价值**。真正的成本大头在模型推理输出，不在工具检索。
+
 ---
 
 ## 6. 下一步候选（按优先级）
 
 1. **补推本地提交**（若遇网络问题，见第 3 节无代理推送命令）。
-2. **RAG 效果演示**：上传一份"GMV 不含退款"口径文档，问数时观察 SQL 是否据此改写——这是简历上很有说服力的场景。
-3. **构造工具真正被触发的场景**：把部分表结构从 prompt 里移出，只留表名，逼模型调 `get_table_schema`，用于对比「有工具/无工具」的 SQL 准确率差异。
+2. **验证「动态获取」的真实价值**：给 `dwd_orders` 新增一个字段（不碰代码），跑一次问数，看模型能否通过 `get_table_schema` 拿到并正确使用——这是简历上最有说服力的一幕。
+3. **RAG 效果演示**：上传一份"GMV 不含退款"口径文档，问数时观察模型是否调 `search_business_docs` 并按新口径改写 SQL。
 4. **简历提炼**（用户主动提再做）：AI 产品经理代表作，突出全链路、人工审批门禁、多 Agent 编排、治理闭环、成本管控。
 
 ---

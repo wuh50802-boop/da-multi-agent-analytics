@@ -34,15 +34,12 @@ def create_initial_state(question, conversation_id=None):
         "analysis_plan": None,
         "user": None,
 
-        # RAG 业务口径检索结果
-        "knowledge": None,
-
         # 统一 Agent 上下文：一次构建、多步骤共享（规划/澄清/对话）
+        # 表结构与业务口径不在此预置，由 SQL Agent 运行时通过只读工具获取
         "agent_context": None,
 
         "steps": {
             "routing": "pending",
-            "knowledge_retrieval": "pending",
             "sql_generation": "pending",
             "sql_execution": "pending",
             "report_generation": "pending",

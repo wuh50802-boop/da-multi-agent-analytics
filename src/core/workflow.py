@@ -13,7 +13,6 @@ from src.storage.workflow_storage import (
     release_workflow_lease
 )
 from src.agents.supervisor import route_task
-from src.agents.knowledge_agent import retrieve_business_context
 from src.agents.sql_agent import generate_sql
 from src.agents.sql_executor import execute_sql
 from src.agents.report_agent import generate_report
@@ -23,7 +22,6 @@ from src.agents.clarification_agent import ask_clarification
 from src.core.retry import retry_call
 from src.core.context_manager import (
     build_agent_context,
-    inject_knowledge,
     limit_context_size
 )
 from src.governance.analysis import plan_analysis, check_result_validity
@@ -137,7 +135,6 @@ def run_step(
 
     result_fields = {
         "routing": "routing_result",
-        "knowledge_retrieval": "knowledge",
         "sql_generation": "sql",
         "sql_execution": "query_results",
         "report_generation": "report",
@@ -253,11 +250,11 @@ def run_step(
         raise
 
 
-def build_workflow_context(state, knowledge=None):
+def build_workflow_context(state):
     """为当前工作流构建并限制统一上下文
 
-    knowledge：RAG 检索命中的业务口径片段。
-    注入后参与统一裁剪，口径优先于对话与历史任务保留。
+    上下文只包含当前任务、对话与历史任务摘要；表结构与业务口径
+    不再预注入，改由 SQL Agent 在运行时通过只读工具动态获取。
     """
 
     context = build_agent_context(
@@ -269,9 +266,6 @@ def build_workflow_context(state, knowledge=None):
         ),
         task_type=state.get("task_type")
     )
-
-    if knowledge:
-        context = inject_knowledge(context, knowledge)
 
     return limit_context_size(context)
 
@@ -338,29 +332,13 @@ def run_workflow(state):
         # 4. SQL / Analysis
         if state["task_type"] in ["sql", "analysis"]:
 
-            # RAG 业务口径检索（路由后立即执行，先于分析规划）
-            # 走 run_step 保证断点续跑；检索失败降级为空，不阻断主流程
-            if state.get("knowledge") is None:
-
-                state["knowledge"] = run_step(
-                    state,
-                    "knowledge_retrieval",
-                    retrieve_business_context,
-                    state["resolved_question"] or state["question"],
-                    trace_id=state.get("trace_id"),
-                    execution_token=execution_token,
-                    lost_event=heartbeat.lost_event
-                )
-
             # 统一上下文只构建一次并存入 state，供规划 / SQL / 后续步骤共享
             if state.get("agent_context") is None:
-                state["agent_context"] = build_workflow_context(
-                    state, knowledge=state.get("knowledge")
-                )
+                state["agent_context"] = build_workflow_context(state)
 
             context = state["agent_context"]
 
-            # 分析治理：生成 SQL 前先规划（可见最近对话与业务口径）
+            # 分析治理：生成 SQL 前先规划（可见最近对话）
             if state.get("analysis_plan") is None:
                 state["analysis_plan"] = plan_analysis(
                     state["resolved_question"] or state["question"],
@@ -369,18 +347,8 @@ def run_workflow(state):
                     context=context,
                 )
 
-            # SQL 生成（注入业务口径）
+            # SQL 生成：表结构与业务口径由模型在运行时调用只读工具动态获取
             if state["sql"] is None:
-
-                # 口径已按 token 预算裁剪，避免超长片段挤爆 Prompt
-                retrieved = len(state.get("knowledge") or [])
-                kept = len(context.get("knowledge") or [])
-
-                if retrieved != kept:
-                    logger.warning(
-                        "业务口径经上下文裁剪：检索 %s 条，保留 %s 条",
-                        retrieved, kept
-                    )
 
                 state["sql"] = run_step(
                     state,
@@ -388,7 +356,6 @@ def run_workflow(state):
                     generate_sql,
                     state["resolved_question"] or state["question"],
                     task_id=task_id,
-                    knowledge=context.get("knowledge"),
                     trace_id=state.get("trace_id"),
                     execution_token=execution_token,
                     lost_event=heartbeat.lost_event

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_BASE_URL, apiRequest } from "./api";
+import { API_BASE_URL, apiRequest } from "../api";
 
 const TABS = [
   { key: "metadata", label: "元数据字典", desc: "表结构与字段含义的唯一权威来源" },
@@ -20,7 +20,11 @@ function formatDetail(detail) {
   return text.length > 120 ? `${text.slice(0, 120)}…` : text;
 }
 
-function GovernancePage() {
+/**
+ * 治理台：元数据字典、知识库、审计日志。
+ * active 由父级传入，页面未激活时不发起任何请求。
+ */
+function GovernancePage({ active }) {
   const [tab, setTab] = useState("metadata");
 
   // ---------- 元数据字典 ----------
@@ -241,11 +245,12 @@ function GovernancePage() {
 
   // 切换页签时按需加载，避免一次性打满接口
   useEffect(() => {
+    if (!active) return;
     if (tab === "metadata" && metadata.length === 0) loadMetadata();
     if (tab === "knowledge" && docs.length === 0) loadDocs();
     if (tab === "audit" && auditRows.length === 0) loadAudit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, active]);
 
   return (
     <>

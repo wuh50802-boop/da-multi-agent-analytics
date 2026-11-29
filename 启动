@@ -1,2 +1,11 @@
-后端：uvicorn src.api:app --reload  
-前端：npm run dev
+一键启动（推荐）
+  Windows：双击 start.bat
+  Git Bash / macOS / Linux：./start.sh
+  或者：python start.py --no-open
+
+脚本会自动启动后端（uvicorn，127.0.0.1:8000）和前端（vite，localhost:5173），
+等两个服务就绪后自动打开浏览器，Ctrl+C 一起停止。
+
+手动启动（备用）
+  后端：uvicorn src.api:app --reload
+  前端：cd frontend && npm run dev

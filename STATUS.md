@@ -90,7 +90,21 @@ RAG 技术栈：BM25（jieba）+ Chroma 持久化向量 DB + `bge-small-zh-v1.5`
 
 - `src/service/scheduler.py`：APScheduler 每天 02:00（Asia/Shanghai）跑 ETL，`misfire_grace_time=3600`。
 - `src/api.py`：FastAPI，lifespan 启动调度器；`/health` 暴露调度状态；治理端点齐全。
-- 前端 `frontend/`：React + Vite 单页（总览 / 任务管理 / Agent 分析）。
+- 前端 `frontend/`：React + Vite 单页，四个页面各自独立成组件：
+
+  | 文件 | 职责 |
+  |---|---|
+  | `src/App.jsx` | 仅壳层：侧边导航 + 顶栏 + 页面槽位（约 100 行） |
+  | `src/pages/OverviewPage.jsx` | 总览：任务 / Token 趋势、Agent 成本排行 |
+  | `src/pages/TasksPage.jsx` | 任务列表、筛选分页、详情弹窗、审批 / 恢复 / 重试 |
+  | `src/pages/AgentsPage.jsx` | 对话式问数 + 右侧执行详情 |
+  | `src/pages/GovernancePage.jsx` | 治理台：元数据 / 知识库 / 审计 |
+  | `src/constants.js` | 导航项、页面标题、工作流步骤 |
+
+  页面常驻挂载、用 `display` 控制显隐，切页不丢对话与筛选；需要数据的页面通过 `active` 属性自行决定是否请求。
+
+- 一键启动：`start.bat`（Windows 双击）/ `./start.sh`（Git Bash）/ `python start.py`。
+  自动选 venv 解释器、等 `/health` 就绪再起 vite、依赖缺失时自动 `npm install`、就绪后开浏览器，Ctrl+C 一并停止。
 
 ---
 
@@ -175,7 +189,7 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy git -C "D:/AI_Proj
 ## 7. 已知遗留项
 
 - `.env` 有明文 API key，建议用户去 DeepSeek 控制台轮换（我无法代劳）。
-- 前端 `App.jsx` 1865 行未拆组件。
+- ~~前端 `App.jsx` 1865 行未拆组件。~~ 已完成：拆为 `pages/` 下四个组件 + `constants.js`，App.jsx 只剩壳层。
 - 元数据同步只覆盖 6 张受管表，非实时（ETL 末尾触发，有分钟级滞后）。
 - 数据源是 mock 订单 + 抖店采集器骨架，未接真实电商平台凭证。
 - 飞书交互端未移植（当前只有 Web）。

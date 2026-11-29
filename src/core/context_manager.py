@@ -58,22 +58,80 @@ def inject_knowledge(context, knowledge_hits):
     return context
 
 
-def format_knowledge_block(context):
-    """把上下文中的知识片段格式化为可直接拼入 Prompt 的文本。"""
-    knowledge = context.get("knowledge") or []
-    if not knowledge:
+def format_knowledge_hits(knowledge_hits):
+    """把 RAG 命中片段格式化为可直接拼入 Prompt 的文本块。
+
+    全项目唯一的业务口径格式化实现，上下文与 SQL Agent 共用，
+    避免两份实现漂移。
+    """
+    if not knowledge_hits:
         return ""
 
     lines = [
-        "以下是与本问题相关的业务口径文档片段，"
-        "生成 SQL 时必须优先遵守（如与通用规则冲突，以文档口径为准）：",
+        "",
+        "# Business Context（业务口径，来自企业知识库）",
+        "以下口径为权威定义，与通用规则冲突时以本节为准：",
     ]
-    for item in knowledge:
+
+    for index, item in enumerate(knowledge_hits, start=1):
         lines.append(
-            f"[{item['index']}] 《{item['title']}》："
-            f"{item['content']}"
+            f"[{index}]《{item.get('title', '')}》："
+            f"{item.get('content', '')}"
         )
+
+    return "\n".join(lines) + "\n"
+
+
+def format_knowledge_block(context):
+    """把上下文中的知识片段格式化为可直接拼入 Prompt 的文本。"""
+    return format_knowledge_hits(context.get("knowledge") or [])
+
+
+def format_dialogue_brief(context, max_messages=6):
+    """把最近对话压缩成简短文本，供规划/澄清类 Agent 理解指代与省略。
+
+    只做截断与角色标注，不调用模型，避免额外成本。
+    """
+    messages = context.get("messages") or []
+    if not messages:
+        return ""
+
+    keep = max(1, max_messages)
+    recent = messages[-keep:]
+
+    lines = [
+        "# 最近对话（仅用于理解指代与省略，不代表当前任务的执行结果）"
+    ]
+
+    for message in recent:
+        role = "用户" if message.get("role") == "user" else "助手"
+        text = " ".join((message.get("content") or "").split())
+        if len(text) > 120:
+            text = text[:120] + "…"
+        lines.append(f"{role}：{text}")
+
     return "\n".join(lines)
+
+
+def compose_agent_input(question, context):
+    """把问题与上下文中的最近对话、业务口径拼成 Agent 输入文本。
+
+    规划与澄清两个 Agent 共用，保证输入结构一致。
+    """
+    if not context:
+        return question
+
+    parts = [question]
+
+    brief = format_dialogue_brief(context)
+    if brief:
+        parts.append(brief)
+
+    knowledge = format_knowledge_block(context).strip()
+    if knowledge:
+        parts.append(knowledge)
+
+    return "\n\n".join(parts)
 
 
 def retrieve_recent_messages(
@@ -484,8 +542,9 @@ def limit_context_size(
             limited_context["knowledge"].pop()
             break
 
-    # 3. 保留最近的原始对话
-    recent_messages = messages[-max(0, max_messages):]
+    # 3. 保留最近的原始对话（max_messages<=0 表示不带对话）
+    # 注意：不能写 messages[-max_messages:]，max_messages=0 时 -0 会退化成 messages[0:] 取全部
+    recent_messages = messages[-max_messages:] if max_messages > 0 else []
 
     for message in reversed(recent_messages):
         limited_context["messages"].insert(0, message)

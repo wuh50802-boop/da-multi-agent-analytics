@@ -10,12 +10,13 @@ from src.governance.audit import write_audit
 logger = logging.getLogger(__name__)
 
 
-def plan_analysis(question, task_id=None, trace_id=None):
+def plan_analysis(question, task_id=None, trace_id=None, context=None):
     """分析治理：调用分析规划 Agent，并把计划写入审计。
 
     Agent 负责模型调用与 JSON 解析；治理层只负责留痕。
+    context 会透传给 Agent，使规划阶段可见最近对话与业务口径。
     """
-    plan = run_analysis_plan(question, task_id=task_id)
+    plan = run_analysis_plan(question, task_id=task_id, context=context)
 
     write_audit(
         "execution", f"分析规划：{plan.get('goal', '')[:60]}",

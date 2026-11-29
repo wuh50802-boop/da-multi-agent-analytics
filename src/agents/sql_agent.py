@@ -4,6 +4,7 @@ import logging
 from src.llm_client import chat_with_deepseek
 from src.prompts.sql_generator import SQL_GENERATOR_SYSTEM_PROMPT
 from src.governance.metadata import get_schema_context
+from src.core.context_manager import format_knowledge_hits
 from config import ALLOWED_TABLES, ENABLE_TOOL_CALLING
 
 logger = logging.getLogger(__name__)
@@ -33,17 +34,9 @@ def generate_sql(question, task_id=None, knowledge=None, use_tools=None):
             logger.info("SQL 提示词已注入元数据字典 Schema")
 
     # RAG 业务口径注入：命中片段作为权威口径，优先级高于通用规则
+    # 格式化统一由 context_manager 提供，避免与上下文链路出现两份实现
     if knowledge:
-        lines = [
-            "",
-            "# Business Context（业务口径，来自企业知识库）",
-            "以下口径为权威定义，与通用规则冲突时以本节为准：",
-        ]
-        for index, item in enumerate(knowledge, start=1):
-            title = item.get("title", "")
-            content = item.get("content", "")
-            lines.append(f"[{index}]《{title}》：{content}")
-        system_prompt += "\n".join(lines) + "\n"
+        system_prompt += format_knowledge_hits(knowledge)
         logger.info("SQL 提示词已注入 %s 条业务口径", len(knowledge))
 
     # Tool calling 增强模式（方案 B）：模型可自主调用只读工具补充信息。

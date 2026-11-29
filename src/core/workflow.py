@@ -23,6 +23,7 @@ from src.agents.clarification_agent import ask_clarification
 from src.core.retry import retry_call
 from src.core.context_manager import (
     build_agent_context,
+    inject_knowledge,
     limit_context_size
 )
 from src.governance.analysis import plan_analysis, check_result_validity
@@ -252,8 +253,12 @@ def run_step(
         raise
 
 
-def build_workflow_context(state):
-    """为当前工作流构建并限制统一上下文"""
+def build_workflow_context(state, knowledge=None):
+    """为当前工作流构建并限制统一上下文
+
+    knowledge：RAG 检索命中的业务口径片段。
+    注入后参与统一裁剪，口径优先于对话与历史任务保留。
+    """
 
     context = build_agent_context(
         task_id=state["task_id"],
@@ -264,6 +269,9 @@ def build_workflow_context(state):
         ),
         task_type=state.get("task_type")
     )
+
+    if knowledge:
+        context = inject_knowledge(context, knowledge)
 
     return limit_context_size(context)
 
@@ -330,15 +338,7 @@ def run_workflow(state):
         # 4. SQL / Analysis
         if state["task_type"] in ["sql", "analysis"]:
 
-            # 分析治理：生成 SQL 前先规划（目标/指标/维度/策略）
-            if state.get("analysis_plan") is None:
-                state["analysis_plan"] = plan_analysis(
-                    state["resolved_question"] or state["question"],
-                    task_id=task_id,
-                    trace_id=state.get("trace_id"),
-                )
-
-            # RAG 业务口径检索（SQL 生成前）
+            # RAG 业务口径检索（路由后立即执行，先于分析规划）
             # 走 run_step 保证断点续跑；检索失败降级为空，不阻断主流程
             if state.get("knowledge") is None:
 
@@ -352,8 +352,35 @@ def run_workflow(state):
                     lost_event=heartbeat.lost_event
                 )
 
+            # 统一上下文只构建一次并存入 state，供规划 / SQL / 后续步骤共享
+            if state.get("agent_context") is None:
+                state["agent_context"] = build_workflow_context(
+                    state, knowledge=state.get("knowledge")
+                )
+
+            context = state["agent_context"]
+
+            # 分析治理：生成 SQL 前先规划（可见最近对话与业务口径）
+            if state.get("analysis_plan") is None:
+                state["analysis_plan"] = plan_analysis(
+                    state["resolved_question"] or state["question"],
+                    task_id=task_id,
+                    trace_id=state.get("trace_id"),
+                    context=context,
+                )
+
             # SQL 生成（注入业务口径）
             if state["sql"] is None:
+
+                # 口径已按 token 预算裁剪，避免超长片段挤爆 Prompt
+                retrieved = len(state.get("knowledge") or [])
+                kept = len(context.get("knowledge") or [])
+
+                if retrieved != kept:
+                    logger.warning(
+                        "业务口径经上下文裁剪：检索 %s 条，保留 %s 条",
+                        retrieved, kept
+                    )
 
                 state["sql"] = run_step(
                     state,
@@ -361,7 +388,7 @@ def run_workflow(state):
                     generate_sql,
                     state["resolved_question"] or state["question"],
                     task_id=task_id,
-                    knowledge=state.get("knowledge"),
+                    knowledge=context.get("knowledge"),
                     execution_token=execution_token,
                     lost_event=heartbeat.lost_event
                 )
@@ -662,8 +689,14 @@ def run_workflow(state):
                 task_id, execution_token, heartbeat.lost_event
             )
 
+            # 澄清最需要上文：复用或构建统一上下文，避免"这个/它"指代丢失
+            if state.get("agent_context") is None:
+                state["agent_context"] = build_workflow_context(state)
+
             state["report"] = ask_clarification(
-                state["question"], task_id=task_id
+                state["question"],
+                task_id=task_id,
+                context=state["agent_context"],
             )
             state["status"] = "completed"
             state["error"] = None
@@ -696,7 +729,11 @@ def run_workflow(state):
 
             if state["report"] is None:
 
-                context = build_workflow_context(state)
+                # 复用已有上下文，避免同一任务重复读会话库
+                if state.get("agent_context") is None:
+                    state["agent_context"] = build_workflow_context(state)
+
+                context = state["agent_context"]
 
                 state["report"] = run_step(
                     state,

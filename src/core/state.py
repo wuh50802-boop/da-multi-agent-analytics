@@ -37,6 +37,9 @@ def create_initial_state(question, conversation_id=None):
         # RAG 业务口径检索结果
         "knowledge": None,
 
+        # 统一 Agent 上下文：一次构建、多步骤共享（规划/澄清/对话）
+        "agent_context": None,
+
         "steps": {
             "routing": "pending",
             "knowledge_retrieval": "pending",

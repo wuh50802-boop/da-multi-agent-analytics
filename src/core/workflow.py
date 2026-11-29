@@ -389,6 +389,7 @@ def run_workflow(state):
                     state["resolved_question"] or state["question"],
                     task_id=task_id,
                     knowledge=context.get("knowledge"),
+                    trace_id=state.get("trace_id"),
                     execution_token=execution_token,
                     lost_event=heartbeat.lost_event
                 )

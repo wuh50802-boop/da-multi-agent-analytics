@@ -146,11 +146,21 @@ def chat_with_tools(
                 except Exception as exc:
                     result = f"工具执行失败：{exc}"
 
+            # 审计存头部 + 尾部而非一次性截断：
+            # 表结构类返回较长，字段按 DDL 顺序排，只留头部会让
+            # 后加的字段（如新增列）在审计里"消失"，无法回溯模型看到什么。
+            result_text = str(result)
             write_audit(
                 "execution", f"Tool calling：{name}",
                 task_id=task_id, trace_id=trace_id,
                 actor="tool_agent",
-                detail={"tool": name, "args": args, "result": str(result)[:500]},
+                detail={
+                    "tool": name,
+                    "args": args,
+                    "result_chars": len(result_text),
+                    "result_head": result_text[:400],
+                    "result_tail": result_text[-200:],
+                },
                 risk_level="L1",
             )
             logger.info("工具调用完成：%s | 轮次：%s", name, round_index)

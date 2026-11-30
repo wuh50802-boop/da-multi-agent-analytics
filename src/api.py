@@ -1,7 +1,8 @@
 from pydantic import BaseModel, Field, field_validator
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from datetime import datetime
+from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from src.storage.workflow_storage import (
     load_workflow_state,
@@ -31,6 +32,9 @@ from src.service.scheduler import (
     get_scheduler_status
 )
 logger = logging.getLogger(__name__)
+
+# RAG 文档上传大小上限（Word / 文本文件通常远小于此）
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
 @asynccontextmanager
@@ -591,6 +595,49 @@ def upload_doc_api(request: DocUploadRequest, http_request: Request):
         )
     except Exception:
         logger.exception("文档上传 API 失败")
+        raise HTTPException(status_code=500, detail="文档上传失败")
+
+
+@app.post("/admin/rag/documents/upload")
+async def upload_doc_file_api(
+    http_request: Request,
+    file: UploadFile = File(...),
+    title: str = Form(""),
+):
+    """RAG 治理：上传 Word / 文本文件，解析后切块向量化"""
+    from src.governance.document_parser import parse_document, DocumentError
+    from src.governance.rag import upload_document
+
+    raw = await file.read()
+
+    if not raw:
+        raise HTTPException(status_code=400, detail="文件内容为空")
+
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"文件超过 {MAX_UPLOAD_BYTES // (1024 * 1024)}MB 上限",
+        )
+
+    try:
+        content, source_type = parse_document(file.filename, raw)
+    except DocumentError as exc:
+        # 解析类错误是用户可修复的，返回 400 让前端直接展示提示
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    # 标题：优先用用户填写的，否则取文件名（去掉后缀）
+    doc_title = (title or Path(file.filename or "").stem or "未命名文档").strip()
+    doc_title = doc_title[:200]
+
+    try:
+        return upload_document(
+            title=doc_title,
+            content=content,
+            source_type=source_type,
+            trace_id=http_request.headers.get("X-Trace-Id"),
+        )
+    except Exception:
+        logger.exception("文档文件上传 API 失败")
         raise HTTPException(status_code=500, detail="文档上传失败")
 
 

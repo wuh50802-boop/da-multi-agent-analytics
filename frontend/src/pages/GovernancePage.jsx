@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE_URL, apiRequest } from "../api";
 
 const TABS = [
@@ -104,8 +104,10 @@ function GovernancePage({ active }) {
   const [docsError, setDocsError] = useState("");
   const [uploadTitle, setUploadTitle] = useState("");
   const [uploadContent, setUploadContent] = useState("");
+  const [uploadFile, setUploadFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [uploadNote, setUploadNote] = useState("");
+  const fileInputRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchMode, setSearchMode] = useState("hybrid");
   const [searchHits, setSearchHits] = useState([]);
@@ -126,6 +128,53 @@ function GovernancePage({ active }) {
       setDocsError(err.message);
     }
   }, []);
+
+  // 选择文件：自动用文件名填充标题（标题已填则保留）
+  const handleFilePick = (event) => {
+    const file = event.target.files?.[0] || null;
+    setUploadFile(file);
+    setUploadNote("");
+
+    if (file && !uploadTitle.trim()) {
+      setUploadTitle(file.name.replace(/\.[^.]+$/, ""));
+    }
+  };
+
+  // 上传 Word / 文本文件：交给后端解析后切块
+  const handleFileUpload = async () => {
+    if (!uploadFile) {
+      setUploadNote("请先选择要上传的文件");
+      return;
+    }
+
+    setUploading(true);
+    setUploadNote("");
+
+    try {
+      const form = new FormData();
+      form.append("file", uploadFile);
+      form.append("title", uploadTitle.trim());
+
+      const res = await apiRequest(
+        `${API_BASE_URL}/admin/rag/documents/upload`,
+        null,
+        "上传文件失败",
+        { method: "POST", body: form }
+      );
+
+      setUploadNote(
+        `已解析并切分为 ${res.chunk_count} 块，向量模型 ${res.embedding_model}`
+      );
+      setUploadFile(null);
+      setUploadTitle("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      await loadDocs();
+    } catch (err) {
+      setUploadNote(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleUpload = async () => {
     if (!uploadTitle.trim() || !uploadContent.trim()) {
@@ -400,21 +449,50 @@ function GovernancePage({ active }) {
             <div className="gov-card">
               <h3>上传文档</h3>
               <p className="gov-card-hint">
-                上传后自动切块并写入向量数据库，Agent 生成 SQL 时会按需检索。
+                支持 Word (.docx) 与文本文件，上传后自动切块并写入向量数据库，
+                Agent 生成 SQL 时会按需检索。
               </p>
               <div className="filter-item">
                 <label>标题</label>
                 <input
                   type="text"
-                  placeholder="例如：GMV 统计口径说明"
+                  placeholder="例如：GMV 统计口径说明（选择文件后自动填充）"
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
                 />
               </div>
+
+              <div className="filter-item">
+                <label>Word / 文本文件</label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".docx,.txt,.md"
+                  onChange={handleFilePick}
+                />
+                {uploadFile && (
+                  <p className="gov-file-meta">
+                    {uploadFile.name} ·{" "}
+                    {(uploadFile.size / 1024).toFixed(1)} KB
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="filter-button primary"
+                onClick={handleFileUpload}
+                disabled={uploading || !uploadFile}
+              >
+                {uploading ? "上传中…" : "上传文件并向量化"}
+              </button>
+
+              <div className="gov-divider">或直接粘贴文本</div>
+
               <div className="filter-item">
                 <label>正文</label>
                 <textarea
-                  rows={7}
+                  rows={6}
                   placeholder="粘贴口径说明、指标定义、业务规则…"
                   value={uploadContent}
                   onChange={(e) => setUploadContent(e.target.value)}
@@ -426,7 +504,7 @@ function GovernancePage({ active }) {
                 onClick={handleUpload}
                 disabled={uploading}
               >
-                {uploading ? "上传中…" : "上传并向量化"}
+                {uploading ? "上传中…" : "上传文本并向量化"}
               </button>
             </div>
 

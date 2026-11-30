@@ -1539,6 +1539,35 @@ body {
   word-break: break-all;
 }
 
+/* 知识库上传：文件选择与分区 */
+.gov-file-meta {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7688;
+}
+
+.gov-card input[type="file"] {
+  font-size: 13px;
+  color: #5a6474;
+}
+
+.gov-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  font-size: 12px;
+  color: #9aa3b2;
+}
+
+.gov-divider::before,
+.gov-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e6e9f0;
+}
+
 @media (max-width: 1100px) {
   .gov-tabs {
     flex-direction: column;

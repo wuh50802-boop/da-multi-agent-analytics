@@ -70,7 +70,36 @@
 
 ---
 
-## 4. 技术架构
+## 4. 界面预览
+
+以下截图来自本地运行的完整链路（`python start.py` 后直接打开前端）。
+
+![数据总览](docs/screenshots/01-overview.png)
+
+**数据总览**：任务量、成功率、Token 消耗趋势与 Agent 成本排行，一眼看出钱花在哪个角色上。
+
+![Agent 分析](docs/screenshots/05-agent-analysis.png)
+
+**Agent 分析**：左侧历史会话、中间结论与 SQL、右侧执行步骤与查询结果；审批前会明确提示「已生成 SQL，等待你审批后执行」。
+
+![质量与成本](docs/screenshots/06-quality-and-cost.png)
+
+**质量与成本**：QA 一次通过率、返工率、审批拦截率、单任务成本、P95 时延，以及「改写通过率 / 首轮合规率 / 评测稳定率」三个评测指标。
+
+其余视图：
+
+| 视图 | 截图 | 说明 |
+|---|---|---|
+| 数据接入 | [02-data-ingestion.png](docs/screenshots/02-data-ingestion.png) | 分层行数卡、增量水位线、最近运行记录 |
+| 任务列表 | [03-tasks.png](docs/screenshots/03-tasks.png) | 状态/类型筛选、按问题检索、分页 |
+| 任务详情 | [04-task-detail.png](docs/screenshots/04-task-detail.png) | 步骤进度、Token 与成本明细、SQL 与结果 |
+| 治理台 · 元数据字典 | [07-governance-metadata.png](docs/screenshots/07-governance-metadata.png) | 6 表 88 字段，字段类型与含义可查 |
+| 治理台 · 知识库 | [08-governance-knowledge.png](docs/screenshots/08-governance-knowledge.png) | 文档上传（Word/文本）、切块、检索测试 |
+| 治理台 · 审计日志 | [09-governance-audit.png](docs/screenshots/09-governance-audit.png) | 按 trace_id / task_id 回溯全链路事件 |
+
+---
+
+## 5. 技术架构
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -100,7 +129,7 @@
 
 ---
 
-## 5. 关键设计取舍
+## 6. 关键设计取舍
 
 | 决策 | 选择 | 理由 |
 |---|---|---|
@@ -113,7 +142,7 @@
 
 ---
 
-## 6. 评测与指标
+## 7. 评测与指标
 
 三层评测，回答三个不同问题：**能不能办成（端到端）→ 办不成是哪儿的问题（路由 / 检索）**。
 
@@ -134,7 +163,7 @@
 
 ---
 
-## 7. 快速开始
+## 8. 快速开始
 
 ### 前置条件
 
@@ -197,7 +226,7 @@ mysql -u root -p < schema.sql
 
 ---
 
-## 8. 目录结构
+## 9. 目录结构
 
 ```
 .
@@ -220,6 +249,7 @@ mysql -u root -p < schema.sql
 │  ├─ App.jsx               # 壳层：侧边导航 + 顶栏 + 页面槽位
 │  ├─ pages/                # 总览 / 数据接入 / 任务 / Agent / 质量 / 治理
 │  └─ constants.js          # 导航与工作流步骤定义
+├─ docs/screenshots/        # README 用的界面截图
 ├─ tests/                   # 单元测试
 ├─ data/
 │  ├─ eval/                 # 评测结果与历史留档
@@ -231,7 +261,7 @@ mysql -u root -p < schema.sql
 
 ---
 
-## 9. 已知局限
+## 10. 已知局限
 
 1. **数据源是 mock 的**：本地模拟抖店开放平台，真实平台采集只留了 `DouDianCollector` 骨架；数据量 1000 行，未验证大表扫描与跨库。
 2. **审批粒度偏粗**：9 条 SQL 类任务 100% 触发人工审批，门禁有效但日常使用每条都要点一下，下一步应按风险分级放行低风险查询。
@@ -241,7 +271,7 @@ mysql -u root -p < schema.sql
 
 ---
 
-## 10. 相关文档
+## 11. 相关文档
 
 - [`STATUS.md`](./STATUS.md) — 开发交接：当前进度、架构细节、关键决策与逐次验证记录
 - [`EVAL_REPORT.md`](./EVAL_REPORT.md) — 三层评测报告：结果、缺陷归因、运营数据对照

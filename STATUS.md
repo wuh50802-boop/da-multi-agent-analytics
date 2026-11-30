@@ -77,6 +77,7 @@ mock API → ODS → DWD → DIM → DWS → ADS
 | 模块 | 触发方式 |
 |---|---|
 | 元数据字典 | `POST /admin/metadata/sync` 手动 + ETL 末尾自动 |
+| ETL 运维 | `POST /admin/etl/run` 手动 + 每日 02:00 定时（共用同一把锁与审计） |
 | 入口治理 | 每次 `/chat` 创建任务前自动 |
 | 权限治理 | SQL 执行前自动（敏感字段/回溯天数） |
 | 分析治理 | SQL 生成前自动（规划 + 空结果友好提示） |
@@ -93,7 +94,10 @@ RAG 技术栈：BM25（jieba）+ Chroma 持久化向量 DB + `bge-small-zh-v1.5`
 
 ### 2.4 调度与服务
 
-- `src/service/scheduler.py`：APScheduler 每天 02:00（Asia/Shanghai）跑 ETL，`misfire_grace_time=3600`。
+- `src/service/scheduler.py`：APScheduler 每天 02:00（Asia/Shanghai）跑 ETL，`misfire_grace_time=3600`；执行入口统一走 `etl_service.run_etl_guarded()`，与手动触发共用一把非阻塞锁，并把每次结果写审计（`event_type=etl`），服务重启后历史仍可查。
+- ETL 运维端点：
+  - `GET /admin/etl/overview`：ODS / DWD / DIM / DWS / ADS 分层行数 + 各表最新业务时间 + 最近 10 次运行 + 调度状态。
+  - `POST /admin/etl/run`：手动触发一次完整 ETL；已有任务在跑时返回 409，成功返回 `elapsed_seconds / ods_rows / dwd_rows / metadata_fields`。
 - `src/api.py`：FastAPI，lifespan 启动调度器；`/health` 暴露调度状态；治理端点齐全。
 - 前端 `frontend/`：React + Vite 单页，四个页面各自独立成组件：
 
@@ -103,7 +107,8 @@ RAG 技术栈：BM25（jieba）+ Chroma 持久化向量 DB + `bge-small-zh-v1.5`
   | `src/pages/OverviewPage.jsx` | 总览：任务 / Token 趋势、Agent 成本排行 |
   | `src/pages/TasksPage.jsx` | 任务列表、筛选分页、详情弹窗、审批 / 恢复 / 重试 |
   | `src/pages/AgentsPage.jsx` | 对话式问数 + 右侧执行详情 |
-  | `src/pages/GovernancePage.jsx` | 治理台：元数据 / 知识库 / 审计 |
+  | `src/pages/GovernancePage.jsx` | 治理台外壳：数据接入 / 元数据 / 知识库 / 审计四个页签 |
+  | `src/pages/EtlPanel.jsx` | 数据接入面板：分层行数卡、分层明细、最近运行、手动触发 |
   | `src/constants.js` | 导航项、页面标题、工作流步骤 |
 
   页面常驻挂载、用 `display` 控制显隐，切页不丢对话与筛选；需要数据的页面通过 `active` 属性自行决定是否请求。

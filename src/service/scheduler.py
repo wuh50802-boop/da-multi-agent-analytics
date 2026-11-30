@@ -12,8 +12,6 @@ from datetime import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from main import run_etl
-
 logger = logging.getLogger(__name__)
 
 # 母版 Schedule Trigger 配置：triggerAtHour = 2
@@ -25,11 +23,17 @@ _last_run = None
 
 
 def scheduled_etl():
-    """定时任务入口：执行 ETL 并记录结果，异常不外抛（避免调度器停止）。"""
+    """定时任务入口：执行 ETL 并记录结果，异常不外抛（避免调度器停止）。
+
+    ETL 互斥锁与审计由 etl_service 统一处理，手动触发和定时触发共用一条
+    链路，因此前端看到的运行历史里两种来源都在。
+    """
     global _last_run
+    from src.service.etl_service import EtlBusyError, run_etl_guarded
+
     started_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
-        stats = run_etl()
+        stats = run_etl_guarded(source="scheduled", actor="scheduler")
         _last_run = {
             "status": "success",
             "started_at": started_at,
@@ -38,6 +42,15 @@ def scheduled_etl():
             "error": None,
         }
         logger.info("定时 ETL 执行成功 | 时间：%s", started_at)
+    except EtlBusyError:
+        _last_run = {
+            "status": "skipped",
+            "started_at": started_at,
+            "finished_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "stats": None,
+            "error": "上一次 ETL 仍在执行，本次跳过",
+        }
+        logger.warning("定时 ETL 跳过：已有任务在执行")
     except Exception as e:
         _last_run = {
             "status": "failed",

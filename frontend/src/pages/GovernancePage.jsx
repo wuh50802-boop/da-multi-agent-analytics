@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE_URL, apiRequest } from "../api";
+import EtlPanel from "./EtlPanel";
 
 const TABS = [
+  { key: "etl", label: "数据接入 ETL", desc: "数仓分层行数、手动触发与运行历史" },
   { key: "metadata", label: "元数据字典", desc: "表结构与字段含义的唯一权威来源" },
   { key: "knowledge", label: "知识库", desc: "业务口径文档，由 Agent 在生成 SQL 时按需检索" },
   { key: "audit", label: "审计日志", desc: "全链路留痕，按 trace_id 串联" },
@@ -25,7 +27,61 @@ function formatDetail(detail) {
  * active 由父级传入，页面未激活时不发起任何请求。
  */
 function GovernancePage({ active }) {
-  const [tab, setTab] = useState("metadata");
+  const [tab, setTab] = useState("etl");
+
+  // ---------- 数据接入 ETL ----------
+  const [etlData, setEtlData] = useState(null);
+  const [etlLoading, setEtlLoading] = useState(false);
+  const [etlError, setEtlError] = useState("");
+  const [etlRunning, setEtlRunning] = useState(false);
+  const [etlNote, setEtlNote] = useState("");
+
+  const loadEtl = useCallback(async () => {
+    setEtlLoading(true);
+    setEtlError("");
+    try {
+      const res = await apiRequest(
+        `${API_BASE_URL}/admin/etl/overview`,
+        null,
+        "加载 ETL 概览失败"
+      );
+      setEtlData(res);
+    } catch (err) {
+      setEtlError(err.message);
+    } finally {
+      setEtlLoading(false);
+    }
+  }, []);
+
+  const handleRunEtl = async () => {
+    setEtlRunning(true);
+    setEtlNote("");
+    setEtlError("");
+    try {
+      const res = await apiRequest(
+        `${API_BASE_URL}/admin/etl/run`,
+        null,
+        "触发 ETL 失败",
+        {
+          method: "POST",
+          headers: { "X-User-Id": "governance-console" },
+        }
+      );
+      const stats = res.stats || {};
+      setEtlNote(
+        `ETL 完成：耗时 ${stats.elapsed_seconds}s，ODS ${stats.ods_rows} 行 → DWD ${stats.dwd_rows} 行，元数据 ${stats.metadata_fields} 字段`
+      );
+      await loadEtl();
+      // ETL 末尾会重新同步元数据字典，已加载过字典时一并刷新
+      if (metadata.length > 0) {
+        await loadMetadata();
+      }
+    } catch (err) {
+      setEtlError(err.message);
+    } finally {
+      setEtlRunning(false);
+    }
+  };
 
   // ---------- 元数据字典 ----------
   const [metadata, setMetadata] = useState([]);
@@ -295,6 +351,7 @@ function GovernancePage({ active }) {
   // 切换页签时按需加载，避免一次性打满接口
   useEffect(() => {
     if (!active) return;
+    if (tab === "etl" && !etlData) loadEtl();
     if (tab === "metadata" && metadata.length === 0) loadMetadata();
     if (tab === "knowledge" && docs.length === 0) loadDocs();
     if (tab === "audit" && auditRows.length === 0) loadAudit();
@@ -316,6 +373,19 @@ function GovernancePage({ active }) {
           </button>
         ))}
       </div>
+
+      {/* ==================== 数据接入 ETL ==================== */}
+      {tab === "etl" && (
+        <EtlPanel
+          data={etlData}
+          loading={etlLoading}
+          running={etlRunning}
+          note={etlNote}
+          error={etlError}
+          onRefresh={loadEtl}
+          onRun={handleRunEtl}
+        />
+      )}
 
       {/* ==================== 元数据字典 ==================== */}
       {tab === "metadata" && (

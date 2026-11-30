@@ -536,6 +536,35 @@ def sync_metadata_api():
         raise HTTPException(status_code=500, detail="元数据同步失败")
 
 
+@app.get("/admin/etl/overview")
+def etl_overview_api():
+    """ETL 运维：分层行数 + 最近运行记录 + 调度状态"""
+    from src.service.etl_service import get_etl_overview
+    try:
+        return get_etl_overview()
+    except Exception:
+        logger.exception("ETL 概览查询失败")
+        raise HTTPException(status_code=500, detail="ETL 概览查询失败")
+
+
+@app.post("/admin/etl/run")
+def run_etl_api(http_request: Request):
+    """ETL 运维：手动触发一次完整 ETL（ODS → DWD → DIM → DWS → ADS）"""
+    from src.service.etl_service import EtlBusyError, run_etl_guarded
+
+    user = http_request.headers.get("X-User-Id") or "admin"
+
+    try:
+        stats = run_etl_guarded(source="manual", actor=user)
+    except EtlBusyError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception:
+        logger.exception("手动 ETL 执行失败")
+        raise HTTPException(status_code=500, detail="ETL 执行失败，详见后端日志")
+
+    return {"status": "success", "stats": stats}
+
+
 @app.get("/admin/metadata")
 def list_metadata_api(table: str | None = None):
     """查询元数据字典"""

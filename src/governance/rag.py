@@ -244,9 +244,13 @@ def retrieve(query, top_k=None, mode=None, trace_id=None):
     return results
 
 
-def upload_document(title, content, source_type="text", trace_id=None):
-    """上传文档：MySQL 写原文与向量，Chroma 写语义向量。"""
-    doc_id = f"DOC-{uuid.uuid4().hex[:12]}"
+def upload_document(title, content, source_type="text", trace_id=None, doc_id=None):
+    """上传文档：MySQL 写原文与向量，Chroma 写语义向量。
+
+    doc_id 可选：评测等需要可复现的场景传入固定 ID，
+    避免随机 ID 导致 BM25 语料顺序变化、并列分数排序不稳。
+    """
+    doc_id = doc_id or f"DOC-{uuid.uuid4().hex[:12]}"
     chunks = split_text(content)
     vectors, model = embed_texts(chunks)
 

@@ -360,7 +360,6 @@ function TasksPage({ active }) {
 
   return (
     <div className="page-placeholder">
-      <h2>任务管理</h2>
       {/* 任务状态筛选 */}
       <div className="task-filter">
         <label htmlFor="task-status">任务状态：</label>

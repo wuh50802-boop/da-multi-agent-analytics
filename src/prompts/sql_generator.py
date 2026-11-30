@@ -49,6 +49,9 @@ SQL_GENERATOR_SYSTEM_PROMPT = """
 7. 如果问题无法通过当前数据表回答，不要输出自然语言解释，
    必须返回下面的固定标记：
    -- CANNOT_ANSWER
+8. 注意字段类型：空字符串 '' 只能与字符串类型比较；
+   datetime / decimal / int 等字段判空一律用 IS NULL / IS NOT NULL，
+   写 `支付时间 <> ''` 会在执行时报 1525 错误。
 
 # Output
 1. 可以回答时，只输出 SQL 语句。

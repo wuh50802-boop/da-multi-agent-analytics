@@ -86,6 +86,11 @@ mock API → ODS → DWD → DIM → DWS → ADS
 
 RAG 技术栈：BM25（jieba）+ Chroma 持久化向量 DB + `bge-small-zh-v1.5` 语义向量（fastembed，模型缓存在 `data/fastembed_cache/`，离线可加载）+ RRF 混合检索。
 
+文档入口两条：
+
+- `POST /admin/rag/documents`：JSON（title + content），用于粘贴文本。
+- `POST /admin/rag/documents/upload`：multipart 文件上传，支持 `.docx` / `.txt` / `.md`，单文件 10MB、单篇 20 万字上限。解析器 `src/governance/document_parser.py` 按 body 顺序抽取段落与表格（表格转成 `单元格 | 单元格`），`.doc` 旧格式会返回明确提示要求另存为 `.docx`。
+
 ### 2.4 调度与服务
 
 - `src/service/scheduler.py`：APScheduler 每天 02:00（Asia/Shanghai）跑 ETL，`misfire_grace_time=3600`。
@@ -175,12 +180,19 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy git -C "D:/AI_Proj
 4. 问「各营销渠道的 GMV 和退款率表现，哪个值得加大投放」：模型调 `list_allowed_tables` → `get_table_schema` + `search_business_docs`，产出按 `营销渠道` 分组的 SQL，4 行结果与回填数据完全一致（商城 29451 / 搜索 25075 / 直播 22212 / 短视频 19069），报告给出「商城高 GMV 高退款、搜索最低退款率」的渠道结论。10847 Token / ¥0.0315。
 5. 连带修复审计缺陷：`result[:500]` 把 530 字 schema 的最后 30 字（恰好是新加的列）截掉了，改为存 `result_chars` + `result_head(400)` + `result_tail(200)`，现在审计可完整回溯模型看到了哪些字段。
 
+### 2026-11-30 Word 文档上传 + 表结构补类型
+
+- 新增 `POST /admin/rag/documents/upload`：`.docx` / `.txt` / `.md` 上传，解析后走原有切块与向量化链路。实测上传《GMV 统计口径说明.docx》（含 3 行指标表）→ `chunk_count=1`、`embedding_model=bge-small-zh-v1.5`，hybrid 检索能命中，表格按 `指标 | 计算公式 | 是否含退款` 保留。
+- 用该文档跑问数「按平台统计 GMV 和净GMV」：模型检索到 Word 口径后写出 `SUM(订单总额) - SUM(COALESCE(退款金额,0))`，结果抖店 95807/87456、微信 82272/74159、小红书 78912/74503，QA 通过。
+- **顺手修一个真 bug**：首跑该问题时报 `1525 Incorrect DATETIME value: ''`——模型看不到字段类型，对 `支付时间` 写了 `<> ''`。根因是 `get_schema_context` 只输出「字段名：注释」，把字典里的 `column_type` 丢掉了。改为输出 `- 支付时间 (datetime)：订单支付时间`，并在 prompt 约束里明确「空串只能与字符串比较，datetime/decimal 判空用 IS NULL」。复跑通过。
+
 ---
 
 ## 6. 下一步候选（按优先级）
 
 1. **补推本地提交**（若遇网络问题，见第 3 节无代理推送命令）。
-2. **RAG 效果演示**：上传一份"GMV 不含退款"口径文档，问数时观察模型是否调 `search_business_docs` 并按新口径改写 SQL。
+2. **RAG 效果演示**：Word 口径文档已可上传并验证生效，下一步可换成"GMV 不含退款"的反向口径做对比演示（同一问题，两种口径两种 SQL）。
+3. **文档管理补齐**：目前只有上传与列出，没有删除/更新接口。知识库里已有 3 篇口径测试文档，重复口径会一起被检索到，建议后续加 `DELETE /admin/rag/documents/{doc_id}` 并级联清理 Chroma。
 3. **清理演示字段**：`dwd_orders.营销渠道` 是为演示加的实验字段，若要恢复原状执行 `ALTER TABLE dwd_orders DROP COLUMN 营销渠道` 并重跑 `sync_metadata()`。**建议保留**——它是「DDL 变更无需改代码」这一卖点的现场证据。
 4. **简历提炼**（用户主动提再做）：AI 产品经理代表作，突出全链路、人工审批门禁、多 Agent 编排、治理闭环、成本管控。
 

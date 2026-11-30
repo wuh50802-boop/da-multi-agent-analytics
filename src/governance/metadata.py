@@ -163,13 +163,17 @@ def get_schema_context(tables=None):
             return None
 
         # 按表分组
+        # 字段类型必须一起给模型：看不到 datetime，它就会写出
+        # `支付时间 <> ''` 这类对 DATETIME 列的非法比较，执行时报 1525。
         by_table = {}
         for r in rows:
             by_table.setdefault(r["table_name"], {
                 "comment": r["table_comment"], "columns": []
             })
+            comment = r["column_comment"] or ""
             by_table[r["table_name"]]["columns"].append(
-                f"- {r['column_name']}：{r['column_comment'] or r['column_type']}"
+                f"- {r['column_name']} ({r['column_type']})"
+                + (f"：{comment}" if comment else "")
             )
 
         lines = ["# 数据库真实表结构（来自元数据字典，权威来源）", ""]

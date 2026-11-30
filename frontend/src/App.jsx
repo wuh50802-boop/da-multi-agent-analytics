@@ -1,6 +1,7 @@
 import "./App.css";
 import { useState } from "react";
 import OverviewPage from "./pages/OverviewPage";
+import DataIngestionPage from "./pages/DataIngestionPage";
 import TasksPage from "./pages/TasksPage";
 import AgentsPage from "./pages/AgentsPage";
 import GovernancePage from "./pages/GovernancePage";
@@ -67,6 +68,10 @@ function App() {
         <section className="content">
           <PageSlot active={currentPage === "overview"}>
             <OverviewPage />
+          </PageSlot>
+
+          <PageSlot active={currentPage === "ingestion"}>
+            <DataIngestionPage active={currentPage === "ingestion"} />
           </PageSlot>
 
           <PageSlot active={currentPage === "tasks"}>

@@ -29,6 +29,13 @@ MOCK_API_TOKEN = os.getenv("MOCK_API_TOKEN", "demo-token-2026")
 COLLECT_PAGE_SIZE = int(os.getenv("COLLECT_PAGE_SIZE", "200"))
 COLLECT_MAX_RETRIES = int(os.getenv("COLLECT_MAX_RETRIES", "3"))
 
+# 增量采集开关：关闭则每次全量拉取（用于初始化对账或水位线异常时回滚）
+COLLECT_INCREMENTAL = os.getenv("COLLECT_INCREMENTAL", "true").lower() == "true"
+# 回看窗口（天）：订单在 T+1 会退款/结算，窗口起点向前多拉几天做迟延补偿
+COLLECT_LOOKBACK_DAYS = int(os.getenv("COLLECT_LOOKBACK_DAYS", "1"))
+# 首次同步（无水位线）回溯天数：0 表示不限起点，直接全量初始化
+COLLECT_INITIAL_DAYS = int(os.getenv("COLLECT_INITIAL_DAYS", "0"))
+
 # 真实平台凭证（配置后可用 DATA_SOURCE=doudian 切换）
 DOUDIAN_APP_KEY = os.getenv("DOUDIAN_APP_KEY")
 DOUDIAN_APP_SECRET = os.getenv("DOUDIAN_APP_SECRET")

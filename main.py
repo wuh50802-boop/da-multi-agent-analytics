@@ -9,7 +9,8 @@ from datetime import datetime
 
 from src.logger import setup_logging
 from config import LOG_DIR, LOG_FILE, DATA_SOURCE, MOCK_API_HOST, MOCK_API_PORT
-from src.etl.api_client import fetch_data
+from src.etl.api_client import fetch_incremental
+from src.etl.watermark import save_watermark
 from src.etl.mock_api_server import start_mock_server, stop_mock_server
 from src.etl.data_storage import (
     save_to_ods,
@@ -36,7 +37,9 @@ def run_etl():
     if DATA_SOURCE == "mock_api":
         start_mock_server(MOCK_API_HOST, MOCK_API_PORT)
 
-    raw_data = fetch_data()
+    # 采集：有水位线则增量，无则全量初始化
+    fetch_result = fetch_incremental()
+    raw_data = fetch_result.orders
     save_to_ods(raw_data)
     ods_rows = read_from_ods()
     dwd_records = transform_ods_to_dwd(ods_rows)
@@ -56,10 +59,27 @@ def run_etl():
         metadata_error = "元数据同步失败，详见日志"
         logger.exception("ETL 末尾的元数据同步失败")
 
+    # 数据已全部落库，此时才推进水位线
+    # 任何一步上游失败都会抛异常跳过这里，下次自动重跑同一窗口（upsert 幂等）
+    watermark_advanced = save_watermark(
+        source=DATA_SOURCE,
+        platform=fetch_result.platform,
+        sync_time=fetch_result.next_watermark,
+        window_start=fetch_result.window_start,
+        window_end=fetch_result.window_end,
+        fetched_rows=len(raw_data),
+    )
+
     elapsed = (datetime.now() - started_at).total_seconds()
     stats = {
         "started_at": started_at.strftime("%Y-%m-%d %H:%M:%S"),
         "elapsed_seconds": round(elapsed, 2),
+        "collect_mode": fetch_result.mode,
+        "window_start": fetch_result.window_start.strftime("%Y-%m-%d %H:%M:%S") if fetch_result.window_start else None,
+        "window_end": fetch_result.window_end.strftime("%Y-%m-%d %H:%M:%S") if fetch_result.window_end else None,
+        "fetched_rows": len(raw_data),
+        "watermark": fetch_result.next_watermark.strftime("%Y-%m-%d %H:%M:%S") if fetch_result.next_watermark else None,
+        "watermark_advanced": watermark_advanced,
         "ods_rows": len(ods_rows),
         "dwd_rows": len(dwd_records),
         "metadata_fields": metadata_fields,

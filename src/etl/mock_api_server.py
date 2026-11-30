@@ -13,6 +13,8 @@ import time
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException, Query
 
+import requests
+
 from config import MOCK_ORDERS_FILE, MOCK_API_TOKEN
 
 logger = logging.getLogger(__name__)
@@ -85,11 +87,28 @@ def health():
     return {"status": "ok", "orders": len(_load_orders())}
 
 
+def _probe_health(host, port):
+    """探测端口上是否已有健康的模拟 API 实例（跨进程复用）。"""
+    try:
+        resp = requests.get(f"http://{host}:{port}/health", timeout=2)
+        return resp.ok and resp.json().get("status") == "ok"
+    except Exception:
+        return False
+
+
 def start_mock_server(host, port):
-    """在后台线程启动模拟 API 服务（幂等）"""
+    """在后台线程启动模拟 API 服务（幂等）
+
+    若端口上已有健康实例（例如后端服务先起了 mock API，
+    命令行再单独跑 ETL），直接复用，避免端口冲突导致启动失败。
+    """
     global _server, _server_thread
 
     if _server is not None:
+        return
+
+    if _probe_health(host, port):
+        logger.info("复用已在运行的模拟开放平台 API：http://%s:%s", host, port)
         return
 
     config = uvicorn.Config(
@@ -112,8 +131,13 @@ def start_mock_server(host, port):
         if _server.started:
             logger.info("模拟开放平台 API 已启动：http://%s:%s", host, port)
             return
+        if _probe_health(host, port):
+            logger.info("复用已在运行的模拟开放平台 API：http://%s:%s", host, port)
+            return
         time.sleep(0.1)
 
+    _server = None
+    _server_thread = None
     raise RuntimeError("模拟 API 服务启动超时")
 
 

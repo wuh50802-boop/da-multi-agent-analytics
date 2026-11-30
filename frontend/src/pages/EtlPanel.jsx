@@ -129,6 +129,49 @@ function EtlPanel({ data, loading, running, note, error, onRefresh, onRun }) {
           </div>
 
           <div className="gov-card">
+            <h3>增量水位线</h3>
+            {!data.watermarks || data.watermarks.length === 0 ? (
+              <p className="gov-card-hint">
+                还没有同步记录。首次运行会全量初始化，之后只拉水位线之后的新增与变更。
+              </p>
+            ) : (
+              <div className="task-table-wrapper">
+                <table className="task-table">
+                  <thead>
+                    <tr>
+                      <th>数据源</th>
+                      <th>平台</th>
+                      <th>已同步至</th>
+                      <th>上次采集窗口</th>
+                      <th>上次条数</th>
+                      <th>同步时间</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.watermarks.map((w) => (
+                      <tr key={`${w.source}-${w.platform}`}>
+                        <td className="gov-mono">{w.source}</td>
+                        <td>{w.platform === "ALL" ? "全部平台" : w.platform}</td>
+                        <td className="gov-nowrap">{w.last_sync_time || "—"}</td>
+                        <td className="gov-nowrap">
+                          {(w.last_window_start || "不限").slice(0, 16)} ~{" "}
+                          {(w.last_window_end || "至今").slice(5, 16)}
+                        </td>
+                        <td>{w.last_fetched_rows ?? "—"}</td>
+                        <td className="gov-nowrap">{w.last_run_at || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="gov-card-hint">
+              每次采集从「已同步至」向前回退 1 天开始，补偿 T+1 才出现的退款与结算变更；
+              窗口重叠部分靠唯一键幂等覆盖，不会产生重复行。
+            </p>
+          </div>
+
+          <div className="gov-card">
             <h3>最近运行</h3>
             {data.recent_runs.length === 0 ? (
               <p className="gov-card-hint">
@@ -144,7 +187,8 @@ function EtlPanel({ data, loading, running, note, error, onRefresh, onRun }) {
                       <th>操作方</th>
                       <th>结果</th>
                       <th>耗时</th>
-                      <th>ODS → DWD</th>
+                      <th>采集</th>
+                      <th>ODS 总行数 → DWD</th>
                       <th>元数据</th>
                     </tr>
                   </thead>
@@ -176,6 +220,13 @@ function EtlPanel({ data, loading, running, note, error, onRefresh, onRun }) {
                         </td>
                         <td className="gov-nowrap">
                           {run.elapsed_seconds ?? "—"}s
+                        </td>
+                        <td className="gov-nowrap">
+                          {run.collect_mode === "incremental"
+                            ? `增量 ${run.fetched_rows ?? "—"} 条`
+                            : run.collect_mode === "full"
+                              ? `全量 ${run.fetched_rows ?? "—"} 条`
+                              : "—"}
                         </td>
                         <td className="gov-nowrap">
                           {run.ods_rows ?? "—"} → {run.dwd_rows ?? "—"}

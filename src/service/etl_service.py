@@ -143,6 +143,11 @@ def get_recent_runs(limit=10):
             "action": row.get("action"),
             "status": detail.get("status", "unknown"),
             "elapsed_seconds": detail.get("elapsed_seconds"),
+            "collect_mode": detail.get("collect_mode"),
+            "fetched_rows": detail.get("fetched_rows"),
+            "window_start": detail.get("window_start"),
+            "window_end": detail.get("window_end"),
+            "watermark": detail.get("watermark"),
             "ods_rows": detail.get("ods_rows"),
             "dwd_rows": detail.get("dwd_rows"),
             "metadata_fields": detail.get("metadata_fields"),
@@ -152,12 +157,14 @@ def get_recent_runs(limit=10):
 
 
 def get_etl_overview():
-    """前端一次拿全：分层行数 + 最近运行 + 调度状态。"""
+    """前端一次拿全：分层行数 + 最近运行 + 调度状态 + 增量水位线。"""
     from src.service.scheduler import get_scheduler_status
+    from src.etl.watermark import get_all_watermarks
 
     overview = get_table_overview()
     overview["recent_runs"] = get_recent_runs()
     overview["scheduler"] = get_scheduler_status()
+    overview["watermarks"] = get_all_watermarks()
     return overview
 
 
@@ -183,6 +190,11 @@ def run_etl_guarded(source="manual", actor="admin"):
                 "status": "success",
                 "source": source,
                 "elapsed_seconds": stats.get("elapsed_seconds"),
+                "collect_mode": stats.get("collect_mode"),
+                "window_start": stats.get("window_start"),
+                "window_end": stats.get("window_end"),
+                "fetched_rows": stats.get("fetched_rows"),
+                "watermark": stats.get("watermark"),
                 "ods_rows": stats.get("ods_rows"),
                 "dwd_rows": stats.get("dwd_rows"),
                 "metadata_fields": stats.get("metadata_fields"),

@@ -236,3 +236,74 @@ CREATE TABLE IF NOT EXISTS `sys_audit_log` (
   KEY `idx_event` (`event_type`),
   KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统-全链路审计日志表';
+
+-- ------------------------------------------------------------
+-- 10. 增量同步水位线：记录每个数据源已成功同步到的最大业务时间
+--     增量采集的窗口起点由它算出，只在 ETL 全流程成功后才推进
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `sys_sync_state` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `source` VARCHAR(32) NOT NULL COMMENT '数据源标识 mock_api/doudian',
+  `platform` VARCHAR(32) NOT NULL DEFAULT 'ALL' COMMENT '平台维度，ALL 表示不分平台',
+  `last_sync_time` DATETIME DEFAULT NULL COMMENT '水位线：已成功落库的最大业务时间',
+  `last_window_start` DATETIME DEFAULT NULL COMMENT '上次采集窗口起点（含回看补偿）',
+  `last_window_end` DATETIME DEFAULT NULL COMMENT '上次采集窗口终点',
+  `last_fetched_rows` INT NOT NULL DEFAULT 0 COMMENT '上次窗口拉到条数',
+  `last_run_at` DATETIME DEFAULT NULL COMMENT '上次成功同步时间',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_source_platform` (`source`, `platform`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统-增量同步水位线表';
+
+-- ------------------------------------------------------------
+-- 11. 业务运行表：任务状态、对话消息、模型用量
+--     这三张表原先只在开发机上手工创建，新环境克隆后必须补上，
+--     否则 /chat 与 /metrics/quality 会直接报表不存在。
+-- ------------------------------------------------------------
+
+-- 工作流任务：一行一个任务，state_json 保存完整状态（断点续跑的依据）
+CREATE TABLE IF NOT EXISTS `workflow_runs` (
+  `task_id` VARCHAR(36) NOT NULL COMMENT '工作流任务唯一ID',
+  `question` TEXT NOT NULL COMMENT '用户原始问题',
+  `task_type` VARCHAR(30) DEFAULT NULL COMMENT '任务类型 sql/analysis/chat/clarification/reject',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending' COMMENT '工作流状态',
+  `state_json` LONGTEXT NOT NULL COMMENT '完整工作流状态JSON',
+  `error` TEXT COMMENT '错误信息',
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后更新时间',
+  `execution_token` VARCHAR(36) DEFAULT NULL COMMENT '当前工作流执行者唯一标识（租约持有者）',
+  `lease_expires_at` DATETIME DEFAULT NULL COMMENT '执行租约过期时间',
+  PRIMARY KEY (`task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业务-工作流任务状态表';
+
+-- 会话消息：多轮对话的原文，assistant 消息为压缩后的摘要
+CREATE TABLE IF NOT EXISTS `conversation_messages` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `conversation_id` VARCHAR(100) NOT NULL COMMENT '会话ID',
+  `task_id` VARCHAR(100) DEFAULT NULL COMMENT '关联任务ID',
+  `role` VARCHAR(20) NOT NULL COMMENT 'user/assistant',
+  `content` LONGTEXT NOT NULL COMMENT '消息内容',
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_conversation_id` (`conversation_id`),
+  KEY `idx_task_id` (`task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业务-会话消息表';
+
+-- 模型用量：每次调用一行，成本 = token × 单价，评测任务靠 task_id 前缀区分
+CREATE TABLE IF NOT EXISTS `llm_usage_logs` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `task_id` VARCHAR(100) DEFAULT NULL COMMENT '关联任务ID，评测任务形如 eval-{run_id}-{case}',
+  `agent_name` VARCHAR(100) NOT NULL COMMENT '调用方 Agent',
+  `model_name` VARCHAR(100) NOT NULL COMMENT '模型名',
+  `prompt_tokens` INT NOT NULL DEFAULT 0,
+  `completion_tokens` INT NOT NULL DEFAULT 0,
+  `total_tokens` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `input_price_per_million` DECIMAL(12,6) DEFAULT 2.000000 COMMENT '输入单价（元/百万token）',
+  `output_price_per_million` DECIMAL(12,6) DEFAULT 8.000000 COMMENT '输出单价（元/百万token）',
+  `estimated_cost_rmb` DECIMAL(12,8) DEFAULT 0.00000000 COMMENT '估算成本（元）',
+  PRIMARY KEY (`id`),
+  KEY `idx_task_id` (`task_id`),
+  KEY `idx_agent_name` (`agent_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业务-模型用量与成本表';

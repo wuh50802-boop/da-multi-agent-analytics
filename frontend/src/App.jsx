@@ -47,7 +47,7 @@ function App() {
         <div className="sidebar-bottom">
           Multi-Agent Workflow
           <br />
-          <span>数据分析工作流平台</span>
+          <span>电商数据智能分析平台</span>
         </div>
       </aside>
 
@@ -57,7 +57,7 @@ function App() {
           <div>
             <h2>{PAGE_TITLES[currentPage] || "数据总览"}</h2>
 
-            <p>Multi-Agent 数据分析管理平台</p>
+            <p>Multi-Agent 电商数据智能分析平台</p>
           </div>
 
           <div className="user-info">

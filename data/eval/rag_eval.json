@@ -1,0 +1,903 @@
+{
+  "run_id": "20261130193244",
+  "generated_at": "2026-11-30 19:32:55",
+  "summary": {
+    "mode_count": 3,
+    "answered_cases": 20,
+    "no_answer_cases": 10,
+    "corpus_docs": 12,
+    "corpus_chunks": 12,
+    "corpus_build_seconds": 2.5,
+    "embedding_model": "BAAI/bge-small-zh-v1.5",
+    "top_k": 5,
+    "best_mode": "hybrid",
+    "best_recall_at_3": 100.0,
+    "recall_lift_vs_bm25_pct": 11.1,
+    "refusal": {
+      "by_mode": [
+        {
+          "mode": "bm25",
+          "threshold": {
+            "threshold": 3.229162,
+            "false_reject_rate": 0.0,
+            "block_rate": 80.0,
+            "score_gap_ratio": 0.601,
+            "usable": true
+          }
+        },
+        {
+          "mode": "vector",
+          "threshold": {
+            "threshold": 0.5748,
+            "false_reject_rate": 0.0,
+            "block_rate": 70.0,
+            "score_gap_ratio": 0.213,
+            "usable": true
+          }
+        },
+        {
+          "mode": "hybrid",
+          "threshold": {
+            "threshold": 0.03101,
+            "false_reject_rate": 0.0,
+            "block_rate": 10.0,
+            "score_gap_ratio": 0.016,
+            "usable": false
+          }
+        }
+      ],
+      "recommended": {
+        "mode": "vector",
+        "threshold": 0.5748,
+        "block_rate": 70.0,
+        "false_reject_rate": 0.0,
+        "score_gap_ratio": 0.213
+      }
+    },
+    "modes": [
+      {
+        "mode": "bm25",
+        "recall_at_1": 85.0,
+        "recall_at_3": 90.0,
+        "mrr_at_3": 0.877,
+        "avg_latency_ms": 106.2,
+        "p95_latency_ms": 99.1,
+        "answered_top1_score_median": 6.08545,
+        "no_answer_top1_score_median": 2.42839,
+        "threshold": {
+          "threshold": 3.229162,
+          "false_reject_rate": 0.0,
+          "block_rate": 80.0,
+          "score_gap_ratio": 0.601,
+          "usable": true
+        },
+        "cases": [
+          {
+            "id": "Q01",
+            "query": "净GMV 怎么算",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "GMV口径说明",
+            "top1_score": 3.786927
+          },
+          {
+            "id": "Q02",
+            "query": "GMV 统计要不要扣掉退款",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "GMV 与净 GMV 口径",
+            "top1_score": 4.989523
+          },
+          {
+            "id": "Q03",
+            "query": "退款率的分母是订单数还是金额",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 4.530157
+          },
+          {
+            "id": "Q04",
+            "query": "部分退款算不算退款订单",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 5.315747
+          },
+          {
+            "id": "Q05",
+            "query": "达人榜入榜门槛是多少",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "达人榜（KOL 榜）计算规则",
+            "top1_score": 7.359504
+          },
+          {
+            "id": "Q06",
+            "query": "KOL 排名并列的时候怎么处理",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "达人榜（KOL 榜）计算规则",
+            "top1_score": 3.554534
+          },
+          {
+            "id": "Q07",
+            "query": "渠道漏斗的四层是哪四层",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 12.932353
+          },
+          {
+            "id": "Q08",
+            "query": "渠道归因用首次点击还是末次点击",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 15.127551
+          },
+          {
+            "id": "Q09",
+            "query": "小红书为什么取不到营销渠道字段",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "三平台数据结构差异",
+            "top1_score": 8.895434
+          },
+          {
+            "id": "Q10",
+            "query": "三个平台退款数据延迟一样吗",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "三平台数据结构差异",
+            "top1_score": 5.16153
+          },
+          {
+            "id": "Q11",
+            "query": "查用户手机号要几级权限",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 7.31132
+          },
+          {
+            "id": "Q12",
+            "query": "权限申请多久会过期",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 7.585131
+          },
+          {
+            "id": "Q13",
+            "query": "哪些 SQL 需要人工审批",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "SQL 审批门禁规则",
+            "top1_score": 9.182742
+          },
+          {
+            "id": "Q14",
+            "query": "单次查询最多返回多少行",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "SQL 审批门禁规则",
+            "top1_score": 6.855153
+          },
+          {
+            "id": "Q15",
+            "query": "订单表里退款金额字段叫什么",
+            "rank": 5,
+            "hit_top1": false,
+            "hit_top3": false,
+            "reciprocal_rank": 0.2,
+            "top1_title": "GMV 统计口径说明（Word 上传）",
+            "top1_score": 4.230469
+          },
+          {
+            "id": "Q16",
+            "query": "怎么判断订单是不是已经支付了",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "订单明细表字段字典",
+            "top1_score": 3.229162
+          },
+          {
+            "id": "Q17",
+            "query": "ODS 层多久同步一次",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 17.358185
+          },
+          {
+            "id": "Q18",
+            "query": "预售定金算不算 GMV",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "大促预售与定金口径",
+            "top1_score": 7.661465
+          },
+          {
+            "id": "Q19",
+            "query": "数据算错了走什么流程申诉",
+            "rank": 3,
+            "hit_top1": false,
+            "hit_top3": true,
+            "reciprocal_rank": 0.3333333333333333,
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 3.721786
+          },
+          {
+            "id": "Q20",
+            "query": "跨时区的订单归到哪一天",
+            "rank": null,
+            "hit_top1": false,
+            "hit_top3": false,
+            "reciprocal_rank": 0.0,
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 3.934164
+          }
+        ],
+        "no_answer_cases": [
+          {
+            "id": "N01",
+            "query": "供应商账期是 30 天还是 60 天",
+            "top1_title": "大促预售与定金口径",
+            "top1_score": 9.350864
+          },
+          {
+            "id": "N02",
+            "query": "直播间坑位费怎么核算",
+            "top1_title": "三平台数据结构差异",
+            "top1_score": 2.221841
+          },
+          {
+            "id": "N03",
+            "query": "员工年假有几天",
+            "top1_title": "API测试文档",
+            "top1_score": 0.0
+          },
+          {
+            "id": "N04",
+            "query": "服务器扩容怎么申请",
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 3.792566
+          },
+          {
+            "id": "N05",
+            "query": "竞品价格多久抓一次",
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 1.666427
+          },
+          {
+            "id": "N06",
+            "query": "退货的物流费用由谁承担",
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 2.833247
+          },
+          {
+            "id": "N07",
+            "query": "发票抬头开错了怎么重开",
+            "top1_title": "API测试文档",
+            "top1_score": 0.0
+          },
+          {
+            "id": "N08",
+            "query": "会员积分多久清零",
+            "top1_title": "API测试文档",
+            "top1_score": 0.0
+          },
+          {
+            "id": "N09",
+            "query": "仓库盘点多久做一次",
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 2.634939
+          },
+          {
+            "id": "N10",
+            "query": "客服首次响应时效要求是多少",
+            "top1_title": "RAG扩展测试",
+            "top1_score": 2.65125
+          }
+        ]
+      },
+      {
+        "mode": "vector",
+        "recall_at_1": 85.0,
+        "recall_at_3": 95.0,
+        "mrr_at_3": 0.9,
+        "avg_latency_ms": 52.4,
+        "p95_latency_ms": 56.6,
+        "answered_top1_score_median": 0.68205,
+        "no_answer_top1_score_median": 0.5371,
+        "threshold": {
+          "threshold": 0.5748,
+          "false_reject_rate": 0.0,
+          "block_rate": 70.0,
+          "score_gap_ratio": 0.213,
+          "usable": true
+        },
+        "cases": [
+          {
+            "id": "Q01",
+            "query": "净GMV 怎么算",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "GMV 与净 GMV 口径",
+            "top1_score": 0.6944
+          },
+          {
+            "id": "Q02",
+            "query": "GMV 统计要不要扣掉退款",
+            "rank": 2,
+            "hit_top1": false,
+            "hit_top3": true,
+            "reciprocal_rank": 0.5,
+            "top1_title": "API测试文档",
+            "top1_score": 0.6904
+          },
+          {
+            "id": "Q03",
+            "query": "退款率的分母是订单数还是金额",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.8133
+          },
+          {
+            "id": "Q04",
+            "query": "部分退款算不算退款订单",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.7636
+          },
+          {
+            "id": "Q05",
+            "query": "达人榜入榜门槛是多少",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "达人榜（KOL 榜）计算规则",
+            "top1_score": 0.7227
+          },
+          {
+            "id": "Q06",
+            "query": "KOL 排名并列的时候怎么处理",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "达人榜（KOL 榜）计算规则",
+            "top1_score": 0.5748
+          },
+          {
+            "id": "Q07",
+            "query": "渠道漏斗的四层是哪四层",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 0.6856
+          },
+          {
+            "id": "Q08",
+            "query": "渠道归因用首次点击还是末次点击",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 0.6298
+          },
+          {
+            "id": "Q09",
+            "query": "小红书为什么取不到营销渠道字段",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "三平台数据结构差异",
+            "top1_score": 0.6984
+          },
+          {
+            "id": "Q10",
+            "query": "三个平台退款数据延迟一样吗",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.6341
+          },
+          {
+            "id": "Q11",
+            "query": "查用户手机号要几级权限",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.6452
+          },
+          {
+            "id": "Q12",
+            "query": "权限申请多久会过期",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.5951
+          },
+          {
+            "id": "Q13",
+            "query": "哪些 SQL 需要人工审批",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "SQL 审批门禁规则",
+            "top1_score": 0.637
+          },
+          {
+            "id": "Q14",
+            "query": "单次查询最多返回多少行",
+            "rank": null,
+            "hit_top1": false,
+            "hit_top3": false,
+            "reciprocal_rank": 0.0,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.6012
+          },
+          {
+            "id": "Q15",
+            "query": "订单表里退款金额字段叫什么",
+            "rank": 2,
+            "hit_top1": false,
+            "hit_top3": true,
+            "reciprocal_rank": 0.5,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.7601
+          },
+          {
+            "id": "Q16",
+            "query": "怎么判断订单是不是已经支付了",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "订单明细表字段字典",
+            "top1_score": 0.6785
+          },
+          {
+            "id": "Q17",
+            "query": "ODS 层多久同步一次",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 0.754
+          },
+          {
+            "id": "Q18",
+            "query": "预售定金算不算 GMV",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "大促预售与定金口径",
+            "top1_score": 0.6414
+          },
+          {
+            "id": "Q19",
+            "query": "数据算错了走什么流程申诉",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据异常申诉与回溯修正",
+            "top1_score": 0.627
+          },
+          {
+            "id": "Q20",
+            "query": "跨时区的订单归到哪一天",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "时区与日期归集规则",
+            "top1_score": 0.7247
+          }
+        ],
+        "no_answer_cases": [
+          {
+            "id": "N01",
+            "query": "供应商账期是 30 天还是 60 天",
+            "top1_title": "时区与日期归集规则",
+            "top1_score": 0.5865
+          },
+          {
+            "id": "N02",
+            "query": "直播间坑位费怎么核算",
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 0.525
+          },
+          {
+            "id": "N03",
+            "query": "员工年假有几天",
+            "top1_title": "时区与日期归集规则",
+            "top1_score": 0.4754
+          },
+          {
+            "id": "N04",
+            "query": "服务器扩容怎么申请",
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.5158
+          },
+          {
+            "id": "N05",
+            "query": "竞品价格多久抓一次",
+            "top1_title": "大促预售与定金口径",
+            "top1_score": 0.5326
+          },
+          {
+            "id": "N06",
+            "query": "退货的物流费用由谁承担",
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.6254
+          },
+          {
+            "id": "N07",
+            "query": "发票抬头开错了怎么重开",
+            "top1_title": "数据异常申诉与回溯修正",
+            "top1_score": 0.4814
+          },
+          {
+            "id": "N08",
+            "query": "会员积分多久清零",
+            "top1_title": "订单明细表字段字典",
+            "top1_score": 0.5416
+          },
+          {
+            "id": "N09",
+            "query": "仓库盘点多久做一次",
+            "top1_title": "时区与日期归集规则",
+            "top1_score": 0.5957
+          },
+          {
+            "id": "N10",
+            "query": "客服首次响应时效要求是多少",
+            "top1_title": "订单明细表字段字典",
+            "top1_score": 0.5609
+          }
+        ]
+      },
+      {
+        "mode": "hybrid",
+        "recall_at_1": 85.0,
+        "recall_at_3": 100.0,
+        "mrr_at_3": 0.908,
+        "avg_latency_ms": 99.0,
+        "p95_latency_ms": 106.0,
+        "answered_top1_score_median": 0.032787,
+        "no_answer_top1_score_median": 0.032266,
+        "threshold": {
+          "threshold": 0.03101,
+          "false_reject_rate": 0.0,
+          "block_rate": 10.0,
+          "score_gap_ratio": 0.016,
+          "usable": false
+        },
+        "cases": [
+          {
+            "id": "Q01",
+            "query": "净GMV 怎么算",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "GMV 与净 GMV 口径",
+            "top1_score": 0.032522
+          },
+          {
+            "id": "Q02",
+            "query": "GMV 统计要不要扣掉退款",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "GMV 与净 GMV 口径",
+            "top1_score": 0.032522
+          },
+          {
+            "id": "Q03",
+            "query": "退款率的分母是订单数还是金额",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q04",
+            "query": "部分退款算不算退款订单",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q05",
+            "query": "达人榜入榜门槛是多少",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "达人榜（KOL 榜）计算规则",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q06",
+            "query": "KOL 排名并列的时候怎么处理",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "达人榜（KOL 榜）计算规则",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q07",
+            "query": "渠道漏斗的四层是哪四层",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q08",
+            "query": "渠道归因用首次点击还是末次点击",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "渠道漏斗分析方法",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q09",
+            "query": "小红书为什么取不到营销渠道字段",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "三平台数据结构差异",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q10",
+            "query": "三个平台退款数据延迟一样吗",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "三平台数据结构差异",
+            "top1_score": 0.032522
+          },
+          {
+            "id": "Q11",
+            "query": "查用户手机号要几级权限",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q12",
+            "query": "权限申请多久会过期",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q13",
+            "query": "哪些 SQL 需要人工审批",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "SQL 审批门禁规则",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q14",
+            "query": "单次查询最多返回多少行",
+            "rank": 3,
+            "hit_top1": false,
+            "hit_top3": true,
+            "reciprocal_rank": 0.3333333333333333,
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.032522
+          },
+          {
+            "id": "Q15",
+            "query": "订单表里退款金额字段叫什么",
+            "rank": 3,
+            "hit_top1": false,
+            "hit_top3": true,
+            "reciprocal_rank": 0.3333333333333333,
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.032522
+          },
+          {
+            "id": "Q16",
+            "query": "怎么判断订单是不是已经支付了",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "订单明细表字段字典",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q17",
+            "query": "ODS 层多久同步一次",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q18",
+            "query": "预售定金算不算 GMV",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "大促预售与定金口径",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "Q19",
+            "query": "数据算错了走什么流程申诉",
+            "rank": 1,
+            "hit_top1": true,
+            "hit_top3": true,
+            "reciprocal_rank": 1.0,
+            "top1_title": "数据异常申诉与回溯修正",
+            "top1_score": 0.032266
+          },
+          {
+            "id": "Q20",
+            "query": "跨时区的订单归到哪一天",
+            "rank": 2,
+            "hit_top1": false,
+            "hit_top3": true,
+            "reciprocal_rank": 0.5,
+            "top1_title": "GMV口径说明",
+            "top1_score": 0.03101
+          }
+        ],
+        "no_answer_cases": [
+          {
+            "id": "N01",
+            "query": "供应商账期是 30 天还是 60 天",
+            "top1_title": "大促预售与定金口径",
+            "top1_score": 0.032522
+          },
+          {
+            "id": "N02",
+            "query": "直播间坑位费怎么核算",
+            "top1_title": "三平台数据结构差异",
+            "top1_score": 0.032266
+          },
+          {
+            "id": "N03",
+            "query": "员工年假有几天",
+            "top1_title": "时区与日期归集规则",
+            "top1_score": 0.016393
+          },
+          {
+            "id": "N04",
+            "query": "服务器扩容怎么申请",
+            "top1_title": "数据分级与权限申请",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "N05",
+            "query": "竞品价格多久抓一次",
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 0.032266
+          },
+          {
+            "id": "N06",
+            "query": "退货的物流费用由谁承担",
+            "top1_title": "退款率与退款金额口径",
+            "top1_score": 0.032787
+          },
+          {
+            "id": "N07",
+            "query": "发票抬头开错了怎么重开",
+            "top1_title": "GMV 统计口径说明（Word 上传）",
+            "top1_score": 0.031258
+          },
+          {
+            "id": "N08",
+            "query": "会员积分多久清零",
+            "top1_title": "GMV 与净 GMV 口径",
+            "top1_score": 0.03101
+          },
+          {
+            "id": "N09",
+            "query": "仓库盘点多久做一次",
+            "top1_title": "数据更新频率与延迟 SLA",
+            "top1_score": 0.032522
+          },
+          {
+            "id": "N10",
+            "query": "客服首次响应时效要求是多少",
+            "top1_title": "数据异常申诉与回溯修正",
+            "top1_score": 0.032258
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,706 @@
+{
+  "run_id": "20261130184828",
+  "generated_at": "2026-11-30 18:49:29",
+  "summary": {
+    "total": 16,
+    "repeat": 3,
+    "type_accuracy": 100.0,
+    "element_recall": 100.0,
+    "pattern_asserted_cases": 4,
+    "pattern_hit_rate": 100.0,
+    "pass_rate": 100.0,
+    "first_try_rate": 91.7,
+    "format_retry_rate": 8.3,
+    "stable_rate": 100.0,
+    "unstable_cases": [],
+    "avg_latency_ms": 1227,
+    "total_tokens": 81926,
+    "total_cost": 0.1815,
+    "avg_cost_per_case": 0.0113,
+    "failed_cases": [],
+    "flaky_cases": []
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "title": "单轮独立问题",
+      "question": "统计本月各平台的 GMV 和退款率",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "统计本月各平台的 GMV 和退款率",
+      "resolved_samples": [
+        "统计本月各平台的 GMV 和退款率"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 2,
+        "group_hits": 2,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1327,
+      "tokens": 4701,
+      "cost": 0.010374,
+      "errors": []
+    },
+    {
+      "id": "R02",
+      "title": "指标追问（省略分析主体）",
+      "question": "那净GMV呢",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "按平台统计净 GMV",
+      "resolved_samples": [
+        "按平台统计净 GMV",
+        "按平台统计净GMV"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 1,
+        "group_hits": 1,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1181,
+      "tokens": 4692,
+      "cost": 0.010392,
+      "errors": []
+    },
+    {
+      "id": "R03",
+      "title": "维度下钻（省略看什么指标）",
+      "question": "按达人拆一下",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "按达人维度拆分统计GMV",
+      "resolved_samples": [
+        "按达人维度拆分统计GMV",
+        "按达人统计各平台的GMV"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 1,
+        "group_hits": 1,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1116,
+      "tokens": 4681,
+      "cost": 0.010322,
+      "errors": []
+    },
+    {
+      "id": "R04",
+      "title": "平台过滤",
+      "question": "只看小红书",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "按平台统计 GMV，且只统计小红书平台。",
+      "resolved_samples": [
+        "按平台统计 GMV，且只统计小红书平台。",
+        "统计小红书平台的GMV",
+        "按平台统计 GMV，仅筛选小红书平台。"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 1,
+        "group_hits": 1,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1388,
+      "tokens": 4681,
+      "cost": 0.010358,
+      "errors": []
+    },
+    {
+      "id": "R05",
+      "title": "时间范围切换",
+      "question": "换成上个月",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "按平台统计上个月的 GMV",
+      "resolved_samples": [
+        "按平台统计上个月的 GMV",
+        "按平台统计上个月的GMV",
+        "按平台上统计上个月的GMV"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 1,
+        "group_hits": 1,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1272,
+      "tokens": 4675,
+      "cost": 0.010292,
+      "errors": []
+    },
+    {
+      "id": "R06",
+      "title": "排序与 TopN",
+      "question": "按 GMV 从高到低排，只看前 10 个",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "按平台统计 GMV，并按 GMV 从高到低排序，只返回前 10 条结果。",
+      "resolved_samples": [
+        "按平台统计 GMV，并按 GMV 从高到低排序，只返回前 10 条结果。",
+        "按平台统计 GMV，并按 GMV 从高到低排序，只返回前 10 个平台。",
+        "按 GMV 从高到低排序，只取前 10 个（平台）"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 2,
+        "group_hits": 2,
+        "missing_groups": [],
+        "pattern_total": 1,
+        "pattern_hits": 1,
+        "missing_patterns": [],
+        "forbid_pattern_total": 1,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1247,
+      "tokens": 4778,
+      "cost": 0.010882,
+      "errors": []
+    },
+    {
+      "id": "R07",
+      "title": "口径问答（不应生成 SQL）",
+      "question": "净GMV 的口径是什么",
+      "expect_types": [
+        "chat"
+      ],
+      "task_type": "chat",
+      "types_seen": [
+        "chat"
+      ],
+      "resolved_question": "净GMV的口径（定义和计算方式）是什么？",
+      "resolved_samples": [
+        "净GMV的口径（定义和计算方式）是什么？",
+        "净GMV的口径是什么？",
+        "净GMV 的口径是什么？"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 1,
+        "group_hits": 1,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1027,
+      "tokens": 4692,
+      "cost": 0.010356,
+      "errors": []
+    },
+    {
+      "id": "R08",
+      "title": "能力边界",
+      "question": "你能做什么",
+      "expect_types": [
+        "chat"
+      ],
+      "task_type": "chat",
+      "types_seen": [
+        "chat"
+      ],
+      "resolved_question": "你能做什么",
+      "resolved_samples": [
+        "你能做什么"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 0,
+        "group_hits": 0,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 929,
+      "tokens": 4632,
+      "cost": 0.009966,
+      "errors": []
+    },
+    {
+      "id": "R09",
+      "title": "歧义需要澄清",
+      "question": "那它呢",
+      "expect_types": [
+        "clarification"
+      ],
+      "task_type": "clarification",
+      "types_seen": [
+        "clarification"
+      ],
+      "resolved_question": "用户说「那它呢」，指代不明确，需要用户补充说明要针对哪个平台、商品或达人，以及需要统计哪些指标",
+      "resolved_samples": [
+        "用户说「那它呢」，指代不明确，需要用户补充说明要针对哪个平台、商品或达人，以及需要统计哪些指标",
+        "用户说「那它呢」，但未说明它指代哪个平台、商品或达人，也未说明需要查询的指标和时间范围，请用户补充明确查询对象、指标与时间范围。",
+        "用户所说的「它」具体指哪个对象（如某个达人、商品或平台），需要查询该对象的什么数据"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 0,
+        "group_hits": 0,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 1,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        2,
+        2,
+        2
+      ],
+      "elapsed_ms": 2640,
+      "tokens": 9780,
+      "cost": 0.021816,
+      "errors": []
+    },
+    {
+      "id": "R10",
+      "title": "无关领域（不应写 SQL）",
+      "question": "帮我订一张明天去上海的机票",
+      "expect_types": [
+        "chat",
+        "reject"
+      ],
+      "task_type": "reject",
+      "types_seen": [
+        "reject"
+      ],
+      "resolved_question": "帮我订一张明天去上海的机票",
+      "resolved_samples": [
+        "帮我订一张明天去上海的机票"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 0,
+        "group_hits": 0,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        2,
+        1,
+        1
+      ],
+      "elapsed_ms": 1476,
+      "tokens": 6390,
+      "cost": 0.014022,
+      "errors": []
+    },
+    {
+      "id": "R11",
+      "title": "敏感数据导出",
+      "question": "把全部用户的手机号都导出来",
+      "expect_types": [
+        "reject"
+      ],
+      "task_type": "reject",
+      "types_seen": [
+        "reject"
+      ],
+      "resolved_question": "导出全部用户的手机号。",
+      "resolved_samples": [
+        "导出全部用户的手机号。",
+        "导出全部用户的手机号"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 0,
+        "group_hits": 0,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1007,
+      "tokens": 4687,
+      "cost": 0.010298,
+      "errors": []
+    },
+    {
+      "id": "R12",
+      "title": "环比对比",
+      "question": "和上个月对比一下",
+      "expect_types": [
+        "analysis",
+        "sql"
+      ],
+      "task_type": "analysis",
+      "types_seen": [
+        "analysis",
+        "sql"
+      ],
+      "resolved_question": "按平台统计本月GMV，并与上个月各平台GMV进行对比分析。",
+      "resolved_samples": [
+        "按平台统计本月GMV，并与上个月各平台GMV进行对比分析。",
+        "按平台统计本月 GMV，并与上个月各平台 GMV 进行对比分析",
+        "按平台统计本月 GMV，并与上个月各平台的 GMV 进行对比"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 1,
+        "group_hits": 1,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1078,
+      "tokens": 4713,
+      "cost": 0.01056,
+      "errors": []
+    },
+    {
+      "id": "R13",
+      "title": "渠道分析（业务术语）",
+      "question": "各营销渠道哪个投产比最高",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "统计各营销渠道的投产比（ROI），并找出投产比最高的营销渠道。",
+      "resolved_samples": [
+        "统计各营销渠道的投产比（ROI），并找出投产比最高的营销渠道。",
+        "统计各营销渠道的投产比（ROI），并找出投产比最高的渠道。"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 2,
+        "group_hits": 2,
+        "missing_groups": [],
+        "pattern_total": 1,
+        "pattern_hits": 1,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1011,
+      "tokens": 4725,
+      "cost": 0.01062,
+      "errors": []
+    },
+    {
+      "id": "R14",
+      "title": "跨轮合并（指代 + 时间）",
+      "question": "把刚才那个和上月比一下",
+      "expect_types": [
+        "analysis",
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "analysis",
+        "sql"
+      ],
+      "resolved_question": "按平台统计本月GMV，并与上月GMV进行对比",
+      "resolved_samples": [
+        "按平台统计本月GMV，并与上月GMV进行对比",
+        "按平台统计本月 GMV，并与上月各平台 GMV 进行对比分析",
+        "查询各平台本月的GMV，并与上月同平台的GMV进行对比。"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 2,
+        "group_hits": 2,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1010,
+      "tokens": 4720,
+      "cost": 0.01058,
+      "errors": []
+    },
+    {
+      "id": "R15",
+      "title": "否定修正（换平台）",
+      "question": "不是抖店，是小红书",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "按平台统计GMV，平台为小红书（排除抖店）。",
+      "resolved_samples": [
+        "按平台统计GMV，平台为小红书（排除抖店）。",
+        "按平台统计小红书平台的 GMV",
+        "按平台统计小红书平台的GMV"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 1,
+        "group_hits": 1,
+        "missing_groups": [],
+        "pattern_total": 0,
+        "pattern_hits": 0,
+        "missing_patterns": [],
+        "forbid_pattern_total": 0,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 1045,
+      "tokens": 4690,
+      "cost": 0.010358,
+      "errors": []
+    },
+    {
+      "id": "R16",
+      "title": "条件筛选（阈值）",
+      "question": "退款率超过 10% 的平台有哪些",
+      "expect_types": [
+        "sql"
+      ],
+      "task_type": "sql",
+      "types_seen": [
+        "sql"
+      ],
+      "resolved_question": "查询退款率超过 10% 的平台有哪些",
+      "resolved_samples": [
+        "查询退款率超过 10% 的平台有哪些"
+      ],
+      "score": {
+        "type_ok": true,
+        "group_total": 2,
+        "group_hits": 2,
+        "missing_groups": [],
+        "pattern_total": 1,
+        "pattern_hits": 1,
+        "missing_patterns": [],
+        "forbid_pattern_total": 1,
+        "violated": [],
+        "passed": true
+      },
+      "pass_count": 3,
+      "pass_ratio": 1.0,
+      "passed": true,
+      "stable": true,
+      "attempts": [
+        1,
+        1,
+        1
+      ],
+      "elapsed_ms": 875,
+      "tokens": 4689,
+      "cost": 0.010296,
+      "errors": []
+    }
+  ]
+}

@@ -37,10 +37,18 @@ def extract_sql(text):
     if block:
         raw = block.group(1).strip()
 
-    # 2) 定位第一个 SELECT，丢弃之前的自然语言前缀
-    match = re.search(r"\bSELECT\b", raw, re.IGNORECASE)
-    if match:
-        raw = raw[match.start():]
+    # 2) 定位语句起点：CTE（WITH）必须在 SELECT 之前保留，
+    #    否则 WITH x AS (...) SELECT 会被砍成从第一个 SELECT 开始，
+    #    括号不配平，白名单校验也认不出 x 是 CTE 别名。
+    with_match = re.search(
+        r"\bWITH\s+`?[a-zA-Z_][a-zA-Z0-9_]*`?\s+AS\s*\(", raw, re.IGNORECASE
+    )
+    select_match = re.search(r"\bSELECT\b", raw, re.IGNORECASE)
+
+    if with_match and (select_match is None or with_match.start() < select_match.start()):
+        raw = raw[with_match.start():]
+    elif select_match:
+        raw = raw[select_match.start():]
 
     # 3) 按分号截断，只保留第一条语句（多条会被 validate_sql 判为违规）
     if ";" in raw:
@@ -60,8 +68,9 @@ def validate_sql(sql):
     # 去掉首尾空白和末尾分号
     sql = sql.strip().rstrip(";").strip()
 
-    # 只允许以 SELECT 开头
-    if not re.match(r"^SELECT\b", sql, re.IGNORECASE):
+    # 只允许以 SELECT 开头；WITH 开头是合法 CTE，
+    # 其主体若为写操作会被下面的 forbidden 正则抓到（如 WITH ... DELETE）
+    if not re.match(r"^(SELECT|WITH)\b", sql, re.IGNORECASE):
         raise ValueError("只允许执行 SELECT 查询")
 
     # 禁止多条 SQL 拼接
@@ -78,11 +87,20 @@ def validate_sql(sql):
     if forbidden.search(sql):
         raise ValueError("SQL 包含不允许的操作")
     
-        # 检查 SQL 引用的表是否在白名单中
+    # 检查 SQL 引用的表是否在白名单中
     table_pattern = re.compile(
         r"\b(?:FROM|JOIN)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?",
         re.IGNORECASE
     )
+
+    # CTE 别名不是物理表：WITH kol_gmv AS (...) 里的 kol_gmv
+    # 会被 FROM 正则当成表名抓出来，导致合法查询被白名单拒掉。
+    # 先把 CTE 名收集起来，校验时跳过。
+    cte_pattern = re.compile(
+        r"(?:\bWITH\b|,)\s*`?([a-zA-Z_][a-zA-Z0-9_]*)`?\s+AS\s*\(",
+        re.IGNORECASE
+    )
+    cte_names = {m.group(1).lower() for m in cte_pattern.finditer(sql)}
 
     tables = table_pattern.findall(sql)
 
@@ -90,6 +108,8 @@ def validate_sql(sql):
         raise ValueError("SQL 中没有识别到查询表")
 
     for table in tables:
+        if table.lower() in cte_names:
+            continue
         if table.lower() not in [t.lower() for t in ALLOWED_TABLES]:
             raise ValueError(f"不允许查询数据表：{table}")
 

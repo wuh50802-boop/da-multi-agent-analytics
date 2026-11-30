@@ -4,6 +4,7 @@ import OverviewPage from "./pages/OverviewPage";
 import DataIngestionPage from "./pages/DataIngestionPage";
 import TasksPage from "./pages/TasksPage";
 import AgentsPage from "./pages/AgentsPage";
+import QualityPage from "./pages/QualityPage";
 import GovernancePage from "./pages/GovernancePage";
 import { NAV_ITEMS, PAGE_TITLES } from "./constants";
 
@@ -79,7 +80,11 @@ function App() {
           </PageSlot>
 
           <PageSlot active={currentPage === "agents"}>
-            <AgentsPage />
+            <AgentsPage active={currentPage === "agents"} />
+          </PageSlot>
+
+          <PageSlot active={currentPage === "quality"}>
+            <QualityPage active={currentPage === "quality"} />
           </PageSlot>
 
           <PageSlot active={currentPage === "governance"}>

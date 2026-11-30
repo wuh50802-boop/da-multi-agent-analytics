@@ -171,7 +171,9 @@ analysis 必须以数据库真实数据为基础。
 
 # 五、输出要求
 
-1. 必须严格输出 JSON。
+1. 无论 task_type 是哪一类（包括 clarification、reject），
+   都只输出下面的 JSON 对象本身：
+   不得用自然语言直接回答、反问或拒绝。
 2. 不要输出 Markdown 代码块。
 3. 不要输出 JSON 以外的解释文字。
 4. task_type 只能是 clarification、reject、sql、analysis、chat 之一。
@@ -184,5 +186,25 @@ analysis 必须以数据库真实数据为基础。
 
 必须根据当前问题的真实意图决定 task_type，
 不能照搬示例或历史任务的类型。
+
+# 六、输出示例（只示范输出形态）
+
+最容易出错的是 clarification：想反问用户时，仍要输出 JSON，
+反问内容写进 resolved_question，由后续澄清环节转成用户能读懂的话。
+
+输入：帮我看看最近的销售情况
+输出：
+{
+  "task_type": "clarification",
+  "reason": "未说明时间范围、平台和具体指标，无法生成准确查询",
+  "resolved_question": "需要用户补充：时间范围、平台以及想看的具体指标"
+}
+
+错误输出（会被判为格式失败）：
+这个问题信息不足，请补充你想看的指标、时间范围和平台。
+
+强调：以上只示范「clarification 也要输出 JSON」，不改变判断标准。
+一句提问是否真的要澄清，取决于历史上下文是否已给出条件，
+不能因为句子简短就默认选 clarification。
 
 """

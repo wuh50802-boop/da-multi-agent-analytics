@@ -24,8 +24,13 @@ def chat_with_deepseek(
     messages,
     system_prompt=None,
     agent_name="unknown",
-    task_id=None
+    task_id=None,
+    temperature=None
 ):
+    """
+    temperature 为 None 时不下发该参数，走模型默认值；
+    路由这类「分类」场景需要传 0 换可复现结果。
+    """
     try:
         client = get_llm_client()
 
@@ -44,12 +49,16 @@ def chat_with_deepseek(
                 )
             
 
-        response = client.chat.completions.create(
-            model=MODEL_NAME,
-            messages=messages,
-            stream=False,
-            extra_body={"thinking": {"type": "disabled"}},
-        )
+        request_kwargs = {
+            "model": MODEL_NAME,
+            "messages": messages,
+            "stream": False,
+            "extra_body": {"thinking": {"type": "disabled"}},
+        }
+        if temperature is not None:
+            request_kwargs["temperature"] = temperature
+
+        response = client.chat.completions.create(**request_kwargs)
 
         answer = response.choices[0].message.content
         usage = response.usage

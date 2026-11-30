@@ -9,54 +9,137 @@ from src.core.context_manager import (
 
 
 class TestSelectContextTasks(unittest.TestCase):
+    """历史任务筛选契约：最近必带 + 关键词捞更早 + 同题折叠/重试置顶"""
 
     def setUp(self):
         # 模拟按时间从旧到新排列的历史任务
         self.summaries = [
             {
-                "task_id": "task_001",
+                "task_id": "t1",
                 "question": "Toyota Corolla 的价格是多少？",
                 "task_type": "query",
-                "status": "success"
+                "status": "completed"
             },
             {
-                "task_id": "task_002",
+                "task_id": "t2",
                 "question": "墨西哥有哪些热门 SUV？",
                 "task_type": "query",
-                "status": "success"
+                "status": "completed"
+            },
+            {
+                "task_id": "t3",
+                "question": "Honda Civic 的价格是多少？",
+                "task_type": "query",
+                "status": "completed"
+            },
+            {
+                "task_id": "t4",
+                "question": "按平台统计退款率",
+                "task_type": "sql",
+                "status": "completed"
+            },
+            {
+                "task_id": "t5",
+                "question": "按平台统计 GMV 和净GMV",
+                "task_type": "sql",
+                "status": "completed"
+            },
+            {
+                "task_id": "t6",
+                "question": "只看抖店的数据",
+                "task_type": "sql",
+                "status": "awaiting_approval"
             }
         ]
 
-    def test_short_follow_up(self):
-        """简短追问应关联最近一条历史任务。"""
+    @staticmethod
+    def ids(result):
+        return [item["task_id"] for item in result]
+
+    @staticmethod
+    def reason_of(result, task_id):
+        for item in result:
+            if item["task_id"] == task_id:
+                return item["selection_reason"]
+        return None
+
+    def test_zero_keyword_follow_up_keeps_recent(self):
+        """「那它呢」这类零关键词追问，最近三条必须都在。
+
+        旧版靠「那/呢/它」正则兜底且只给一条，一旦表里没收录就彻底丢失上下文。
+        """
+        result = select_context_tasks("那它呢", self.summaries)
+
+        self.assertEqual(self.ids(result), ["t4", "t5", "t6"])
+
+    def test_unrelated_question_keeps_only_recent(self):
+        """无关的新问题不会把更早的任务翻出来，只保留最近三条作为背景。"""
+        result = select_context_tasks("帮我查询今天的汇率", self.summaries)
+
+        self.assertEqual(self.ids(result), ["t4", "t5", "t6"])
+
+    def test_keyword_brings_back_older_task(self):
+        """关键词命中的较早任务应被捞回，且标出来源。"""
+        result = select_context_tasks("Toyota Corolla 的配置有哪些？", self.summaries)
+
+        self.assertIn("t1", self.ids(result))
+        self.assertEqual(self.reason_of(result, "t1"), "keyword")
+        # 最近的仍在，说明是「补位」而不是「替换」
+        self.assertIn("t6", self.ids(result))
+
+    def test_stopword_noise_not_matched(self):
+        """旧版把「GMV 的区别」匹配到「刚才的问题是什么」，命中的是「是什」。"""
+        summaries = [
+            {"task_id": "noise", "question": "刚才的问题是什么？", "status": "completed"},
+            {"task_id": "gmv", "question": "按平台统计 GMV 和净GMV", "status": "completed"},
+            {"task_id": "a", "question": "按平台统计退款率", "status": "completed"},
+            {"task_id": "b", "question": "只看抖店的数据", "status": "completed"},
+            {"task_id": "c", "question": "分析每个用户的帖子数量", "status": "completed"},
+            {"task_id": "d", "question": "查询用户发布帖子的数量", "status": "completed"},
+        ]
+
+        result = select_context_tasks("GMV 和净GMV 的区别是什么", summaries)
+
+        self.assertIn("gmv", self.ids(result))
+        self.assertNotIn("noise", self.ids(result))
+
+    def test_duplicate_questions_collapsed(self):
+        """同一问题只保留最新一条，避免重复摘要占满预算。"""
+        summaries = [
+            {"task_id": "dup_old", "question": "按平台统计 GMV", "status": "failed"},
+            {"task_id": "dup_new", "question": "按平台统计GMV", "status": "completed"},
+        ]
+
+        result = select_context_tasks("按平台统计 GMV", summaries)
+
+        self.assertEqual(self.ids(result), ["dup_new"])
+        self.assertEqual(self.reason_of(result, "dup_new"), "retry")
+
+    def test_same_question_retry_is_selected(self):
+        """问题原样重发时，即使那条任务很旧也要入选并标 retry。"""
+        result = select_context_tasks(self.summaries[0]["question"], self.summaries)
+
+        self.assertIn("t1", self.ids(result))
+        self.assertEqual(self.reason_of(result, "t1"), "retry")
+        self.assertLessEqual(len(result), 5)
+
+    def test_max_tasks_limit(self):
+        """任何情况下都不超过 max_tasks。"""
         result = select_context_tasks(
-            "那 Honda 呢？",
-            self.summaries
+            "按平台统计 GMV 和退款率",
+            self.summaries,
+            max_tasks=2
         )
 
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]["task_id"], "task_002")
+        self.assertLessEqual(len(result), 2)
 
-    def test_unrelated_question(self):
-        """无关的新问题不应自动继承历史任务。"""
-        result = select_context_tasks(
-            "帮我查询今天的汇率",
-            self.summaries
-        )
+    def test_result_is_chronological(self):
+        """返回按时间正序，便于模型顺着叙事理解。"""
+        result = select_context_tasks("退款率", self.summaries)
+        indexes = [self.summaries.index(next(s for s in self.summaries if s["task_id"] == i)) for i in self.ids(result)]
 
-        self.assertEqual(result, [])
+        self.assertEqual(indexes, sorted(indexes))
 
-    def test_keyword_matching(self):
-        """有共同关键词的问题应匹配相关历史任务。"""
-        result = select_context_tasks(
-            "Toyota Corolla 的配置有哪些？",
-            self.summaries
-        )
-
-        self.assertTrue(len(result) > 0)
-        self.assertEqual(result[0]["task_id"], "task_001")
-
-    
     def test_rejected_task_is_selected_for_retry(self):
         """重新尝试时，即使关键词无法匹配，也应保留原 rejected 任务。"""
 
@@ -171,7 +254,7 @@ class TestLimitContextSize(unittest.TestCase):
         self.assertEqual(result["task_history"], [])
 
         self.assertTrue(
-            result["metadata"]["size_limit_exceeded"]
+            result["metadata"]["token_limit_exceeded"]
         )
 
     def test_max_history_limit(self):
@@ -191,6 +274,12 @@ class TestLimitContextSize(unittest.TestCase):
         self.assertEqual(
             result["metadata"]["selected_tasks"],
             len(result["task_history"])
+        )
+
+        # 历史任务按时间正序存放，裁剪时保留最新的那条
+        self.assertEqual(
+            result["task_history"][0]["task_id"],
+            "task_002"
         )
 
     def test_context_truncation(self):

@@ -1,13 +1,66 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { API_BASE_URL } from "../api";
 import { WORKFLOW_STEPS } from "../constants";
 
+// 会话列表上的任务状态标记
+const CONVERSATION_STATUS = {
+  awaiting_approval: { label: "待审批", cls: "warn" },
+  failed: { label: "失败", cls: "error" },
+  rejected: { label: "已拒绝", cls: "error" },
+  completed: { label: "完成", cls: "ok" },
+};
+
+// 会话时间：当天只显示时分，跨天显示月/日
+function formatConversationTime(value) {
+  if (!value) return "";
+
+  const date = new Date(String(value).replace(" ", "T"));
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const now = new Date();
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+
+  if (date.toDateString() === now.toDateString()) {
+    return `${hh}:${mm}`;
+  }
+
+  return `${date.getMonth() + 1}/${date.getDate()}`;
+}
+
+// 把库里的消息还原成界面消息结构
+function mapStoredMessages(messages, tasks) {
+  let lastQuestion = "";
+
+  return (messages || []).map((message) => {
+    if (message.role === "user") {
+      lastQuestion = message.content;
+
+      return {
+        id: `db-${message.id}`,
+        role: "user",
+        content: message.content,
+      };
+    }
+
+    return {
+      id: `db-${message.id}`,
+      role: "assistant",
+      content: message.content,
+      taskId: message.task_id,
+      question: lastQuestion,
+      resolvedQuestion: tasks?.[message.task_id]?.resolved_question || undefined,
+    };
+  });
+}
+
 /**
- * Agent 分析页：左侧对话、右侧任务执行详情。
+ * Agent 分析页：左侧会话列表、中间对话、右侧任务执行详情。
  * 该页常驻挂载以保留会话内容，切走时由父级隐藏。
  */
-function AgentsPage() {
+function AgentsPage({ active }) {
   // Agent 对话状态
   const [agentInput, setAgentInput] = useState("");
   const [agentMessages, setAgentMessages] = useState([]);
@@ -16,6 +69,37 @@ function AgentsPage() {
   const [agentSending, setAgentSending] = useState(false);
   const [agentActionLoading, setAgentActionLoading] = useState(false);
   const [agentError, setAgentError] = useState("");
+
+  // 历史会话
+  const [conversations, setConversations] = useState([]);
+  const [conversationTotal, setConversationTotal] = useState(0);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [conversationLoading, setConversationLoading] = useState(false);
+
+  // 拉取会话列表
+  const loadConversations = useCallback(async () => {
+    setConversationsLoading(true);
+
+    try {
+      const data = await apiRequest(
+        `${API_BASE_URL}/conversations?limit=100`,
+        undefined,
+        "获取会话列表失败",
+      );
+
+      setConversations(data.conversations || []);
+      setConversationTotal(data.total || 0);
+    } catch (err) {
+      setAgentError(err.message);
+    } finally {
+      setConversationsLoading(false);
+    }
+  }, []);
+
+  // 首次进入该页时才请求，避免首页加载被拖慢
+  useEffect(() => {
+    if (active) loadConversations();
+  }, [active, loadConversations]);
 
   // 根据任务详情生成 Agent 回复
   const buildAgentReply = (task) => {
@@ -38,6 +122,62 @@ function AgentsPage() {
     }
 
     return `任务当前状态：${task.status || "处理中"}`;
+  };
+
+  // 从库里重新拉整段会话（消息 + 任务状态）
+  const reloadConversationMessages = async (conversationId) => {
+    const data = await apiRequest(
+      `${API_BASE_URL}/conversations/${conversationId}`,
+      undefined,
+      "刷新会话失败",
+    );
+
+    setAgentMessages(mapStoredMessages(data.messages, data.tasks));
+
+    return data;
+  };
+
+  // 点击左侧会话：还原消息，并把右侧定位到最近一条任务
+  const handleSelectConversation = async (conversationId) => {
+    if (conversationLoading || agentSending || agentActionLoading) return;
+
+    if (conversationId === agentConversationId) return;
+
+    setConversationLoading(true);
+    setAgentError("");
+
+    try {
+      const data = await reloadConversationMessages(conversationId);
+
+      setAgentConversationId(conversationId);
+      setAgentInput("");
+
+      const lastTaskId = [...(data.messages || [])]
+        .reverse()
+        .find((message) => message.task_id)?.task_id;
+
+      if (!lastTaskId) {
+        setAgentTask(null);
+        return;
+      }
+
+      try {
+        const detail = await apiRequest(
+          `${API_BASE_URL}/tasks/${lastTaskId}`,
+          undefined,
+          "加载任务详情失败",
+        );
+
+        setAgentTask(detail);
+      } catch {
+        // 任务记录被清理时不阻断会话还原
+        setAgentTask(null);
+      }
+    } catch (err) {
+      setAgentError(err.message);
+    } finally {
+      setConversationLoading(false);
+    }
   };
 
   // 发送 Agent 问题
@@ -95,9 +235,15 @@ function AgentsPage() {
           id: `agent-${result.task_id}`,
           role: "assistant",
           taskId: result.task_id,
+          question,
+          // 多轮改写结果：让用户看到系统把追问补全成了什么
+          resolvedQuestion: detail.resolved_question,
           content: buildAgentReply(detail),
         },
       ]);
+
+      // 新会话或新轮次都要刷新列表
+      loadConversations();
     } catch (err) {
       setAgentError(err.message);
       setAgentMessages((prev) => [
@@ -136,13 +282,23 @@ function AgentsPage() {
 
       setAgentTask(detail);
 
-      setAgentMessages((prev) =>
-        prev.map((message) =>
-          message.taskId === detail.task_id
-            ? { ...message, content: buildAgentReply(detail) }
-            : message,
-        ),
-      );
+      // 审批会在库里追加一条结果消息，直接以库为准
+      if (agentConversationId) {
+        await reloadConversationMessages(agentConversationId);
+        loadConversations();
+      } else {
+        setAgentMessages((prev) =>
+          prev.map((message) =>
+            message.taskId === detail.task_id
+              ? {
+                  ...message,
+                  content: buildAgentReply(detail),
+                  resolvedQuestion: detail.resolved_question,
+                }
+              : message,
+          ),
+        );
+      }
     } catch (err) {
       setAgentError(err.message);
     } finally {
@@ -161,12 +317,68 @@ function AgentsPage() {
 
   return (
     <div className="agent-workspace">
-      {/* 左侧对话区域 */}
+      {/* 左侧历史会话 */}
+      <aside className="agent-conv-panel">
+        <div className="agent-conv-head">
+          <h3>历史会话</h3>
+          <span>{conversationTotal}</span>
+        </div>
+
+        <div className="agent-conv-list">
+          {conversationsLoading && (
+            <p className="agent-conv-hint">加载中…</p>
+          )}
+
+          {!conversationsLoading && conversations.length === 0 && (
+            <p className="agent-conv-hint">暂无历史会话</p>
+          )}
+
+          {conversations.map((conversation) => {
+            const status = CONVERSATION_STATUS[conversation.last_task_status];
+
+            return (
+              <div
+                key={conversation.conversation_id}
+                className={`agent-conv-item ${
+                  conversation.conversation_id === agentConversationId
+                    ? "active"
+                    : ""
+                }`}
+                onClick={() =>
+                  handleSelectConversation(conversation.conversation_id)
+                }
+                title={conversation.title}
+              >
+                <div className="agent-conv-title">{conversation.title}</div>
+                <div className="agent-conv-meta">
+                  <span>
+                    {formatConversationTime(conversation.updated_at)} ·{" "}
+                    {conversation.message_count} 条
+                  </span>
+                  {status && (
+                    <span className={`agent-conv-badge ${status.cls}`}>
+                      {status.label}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </aside>
+
+      {/* 中间对话区域 */}
       <div className="agent-chat-panel">
         <div className="agent-panel-header">
           <div>
             <h2>数据分析 Agent</h2>
-            <p>向多个智能体提问，完成数据分析任务</p>
+            <p>
+              {conversationLoading
+                ? "正在还原历史会话…"
+                : agentConversationId
+                  ? "继续提问会沿用这段会话的上下文"
+                  : "向多个智能体提问，完成数据分析任务"}
+            </p>
           </div>
 
           <button
@@ -218,15 +430,25 @@ function AgentsPage() {
                 <div className="agent-message-role">
                   {message.role === "user" ? "你" : "数据分析 Agent"}
                 </div>
+                {message.role === "assistant" &&
+                  message.resolvedQuestion &&
+                  message.resolvedQuestion !== message.question && (
+                    <div className="agent-message-resolved">
+                      <span>理解为</span>
+                      {message.resolvedQuestion}
+                    </div>
+                  )}
                 <pre>{message.content}</pre>
               </div>
             </div>
           ))}
 
-          {agentSending && (
+          {(agentSending || conversationLoading) && (
             <div className="agent-thinking">
               <span className="agent-loading-dot"></span>
-              Agent 正在处理你的问题，请稍候……
+              {agentSending
+                ? "Agent 正在处理你的问题，请稍候……"
+                : "正在加载会话消息……"}
             </div>
           )}
 

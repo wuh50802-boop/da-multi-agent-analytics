@@ -4,6 +4,7 @@ export const NAV_ITEMS = [
   { key: "ingestion", icon: "⇅", label: "数据接入" },
   { key: "tasks", icon: "☷", label: "任务管理" },
   { key: "agents", icon: "◈", label: "Agent 分析" },
+  { key: "quality", icon: "◎", label: "质量与成本" },
   { key: "governance", icon: "⚙", label: "治理台" },
 ];
 
@@ -13,6 +14,7 @@ export const PAGE_TITLES = {
   ingestion: "数据接入",
   tasks: "任务管理",
   agents: "Agent 分析",
+  quality: "质量与成本",
   governance: "治理台",
 };
 

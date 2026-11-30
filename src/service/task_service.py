@@ -1,4 +1,5 @@
 
+import json
 import logging
 
 from src.core.workflow import (
@@ -22,6 +23,72 @@ from src.storage.workflow_storage import (
     create_retry_task_atomically
 )
 logger = logging.getLogger(__name__)
+
+# 等待审批时写进对话的 SQL 摘要长度
+SQL_PREVIEW_CHARS = 300
+
+
+def record_assistant_reply(result):
+    """把任务终态回写到对话，供下一轮理解「上一轮到底发生了什么」。
+
+    为什么不能只回写 completed：
+    等待审批、执行失败、被拒绝这三类轮次如果不在对话里留痕，
+    用户下一句「刚才为什么失败 / 换个写法」就会完全失去上下文，
+    模型只能靠历史任务摘要里的 error 字段，而那份摘要还可能被关键词筛掉。
+
+    返回写入的内容，未写入时返回 None。
+    """
+    conversation_id = result.get("conversation_id")
+    task_id = result.get("task_id")
+
+    if not conversation_id or not task_id:
+        return None
+
+    status = result.get("status")
+    report = result.get("report")
+
+    if status == "awaiting_approval":
+        sql = (result.get("sql") or "").strip()
+        if len(sql) > SQL_PREVIEW_CHARS:
+            sql = sql[:SQL_PREVIEW_CHARS] + " …（完整 SQL 见任务详情）"
+        content = "已生成 SQL，等待你审批后执行：\n" + sql
+
+    elif status == "completed":
+        if isinstance(report, str) and report.strip():
+            content = report
+        elif result.get("query_results") is not None:
+            content = json.dumps(
+                result["query_results"], ensure_ascii=False, default=str
+            )
+        else:
+            content = "任务已完成，但没有返回可展示的结果。"
+
+    elif status == "failed":
+        content = f"任务执行失败：{result.get('error') or '未提供错误信息'}"
+
+    elif status == "rejected":
+        # 主动拒绝时 error 为空，需要与治理层拒绝区分开
+        if result.get("error"):
+            content = f"任务已被拒绝：{result['error']}"
+        else:
+            content = "你拒绝了这条 SQL，任务未执行。可以换个问法重新提问。"
+
+    elif status == "budget_exceeded":
+        content = (
+            "任务超出预算限制已中止："
+            f"{result.get('error') or '请缩小问题范围后重试'}"
+        )
+
+    elif status == "execution_lost":
+        content = "任务执行权被其他执行者接管，本次执行已中止，请重试。"
+
+    else:
+        return None
+
+    from src.service.conversation_manager import add_assistant_message
+
+    add_assistant_message(conversation_id, task_id, content)
+    return content
 
 
 def create_task(
@@ -86,6 +153,9 @@ def create_task(
     # 4. 启动工作流
     result = run_workflow(state)
 
+    # 5. 终态回写对话：等待审批 / 完成 / 失败 都要留痕
+    record_assistant_reply(result)
+
     return result
 
 def approve_task(task_id):
@@ -103,27 +173,8 @@ def approve_task(task_id):
     # 2. 恢复工作流
     result = continue_approved_workflow(task_id)
 
-    # 3. 如果任务完成，保存最终回答
-    if result["status"] == "completed":
-        answer = result.get("report")
-
-        if answer is None and result.get("query_results") is not None:
-            import json
-
-            answer = json.dumps(
-                result["query_results"],
-                ensure_ascii=False,
-                default=str
-            )
-
-        if answer:
-            from src.service.conversation_manager import add_assistant_message
-
-            add_assistant_message(
-                result["conversation_id"],
-                result["task_id"],
-                answer
-            )
+    # 3. 终态回写对话（完成 / 失败 / 预算超限）
+    record_assistant_reply(result)
 
     return result
 
@@ -140,6 +191,9 @@ def reject_task(task_id):
     if state is False:
         raise ValueError("当前任务已处理或不在等待审批状态，无法重复拒绝")
 
+    # 拒绝也要在对话里留痕，否则下一轮追问「为什么不执行」会断片
+    record_assistant_reply(state)
+
     return state
 
 def resume_task(task_id):
@@ -151,35 +205,7 @@ def resume_task(task_id):
 
     result = resume_workflow(task_id)
 
-    if result["status"] == "completed":
-
-        answer = None
-
-        # Analysis 类型：优先使用分析报告
-        if result.get("task_type") == "analysis":
-            answer = result.get("report")
-
-        # SQL 类型：将查询结果转换成字符串
-        elif result.get("task_type") == "sql":
-            query_results = result.get("query_results")
-
-            if query_results is not None:
-                import json
-
-                answer = json.dumps(
-                    query_results,
-                    ensure_ascii=False,
-                    default=str
-                )
-
-        if answer:
-            from src.service.conversation_manager import add_assistant_message
-
-            add_assistant_message(
-                result["conversation_id"],
-                task_id,
-                answer
-            )
+    record_assistant_reply(result)
 
     return result
 
@@ -233,4 +259,8 @@ def retry_task(task_id):
         return result_state
 
     # 5. 事务已经提交，释放数据库锁后再启动工作流
-    return run_workflow(result_state)
+    result = run_workflow(result_state)
+
+    record_assistant_reply(result)
+
+    return result

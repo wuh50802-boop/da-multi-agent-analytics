@@ -11,6 +11,13 @@ from src.storage.workflow_storage import (
     get_dashboard_task_stats,
     get_dashboard_task_trend
 )
+from src.storage.conversation_storage import (
+    list_conversations,
+    count_conversations,
+    conversation_exists,
+    get_conversation_messages,
+    get_conversation_tasks,
+)
 from src.service.task_service import (
     create_task,
     approve_task,
@@ -126,6 +133,78 @@ def chat(request: ChatRequest, http_request: Request):
         "reason": result.get("reason"),
         "trace_id": result.get("trace_id"),
     }
+
+
+@app.get("/metrics/quality")
+def get_metrics_quality():
+    """质量与成本指标：QA 一次通过率、审批拦截率、单任务成本、时延与失败分布"""
+
+    from src.service.metrics_service import get_quality_metrics
+    from src.evaluation.routing_eval import load_latest_result, load_history
+    from src.evaluation.rag_eval import load_latest_result as load_rag_result
+    from src.evaluation.agent_eval import load_latest_result as load_agent_result
+
+    try:
+        metrics = get_quality_metrics()
+    except Exception:
+        logger.exception("质量指标聚合失败")
+        raise HTTPException(status_code=500, detail="质量指标聚合失败，详见服务日志")
+
+    evaluation = load_latest_result()
+
+    # 趋势：每轮评测的摘要，前端用来画通过率与首轮合规率的走向
+    if evaluation is not None:
+        evaluation = {**evaluation, "history": load_history()}
+
+    return {
+        "metrics": metrics,
+        "evaluation": evaluation,
+        # 另外两层评测各返回最近一次结果；没跑过就是 None，前端不渲染
+        "rag_evaluation": load_rag_result(),
+        "agent_evaluation": load_agent_result(),
+    }
+
+
+@app.get("/conversations")
+def list_conversations_api(limit: int = 50, offset: int = 0):
+    """会话列表：按最后活跃时间倒序"""
+
+    if limit < 1 or limit > 200:
+        raise HTTPException(
+            status_code=400,
+            detail="limit 必须在 1 到 200 之间"
+        )
+
+    if offset < 0:
+        raise HTTPException(status_code=400, detail="offset 不能为负数")
+
+    return {
+        "total": count_conversations(),
+        "limit": limit,
+        "offset": offset,
+        "conversations": list_conversations(limit=limit, offset=offset),
+    }
+
+
+@app.get("/conversations/{conversation_id}")
+def get_conversation_api(conversation_id: str):
+    """会话详情：完整消息 + 涉及任务的状态（用于还原待审批等终态）"""
+
+    if not conversation_exists(conversation_id):
+        raise HTTPException(
+            status_code=404,
+            detail=f"未找到会话：{conversation_id}"
+        )
+
+    messages = get_conversation_messages(conversation_id)
+
+    return {
+        "conversation_id": conversation_id,
+        "message_count": len(messages),
+        "messages": messages,
+        "tasks": get_conversation_tasks(conversation_id),
+    }
+
 
 @app.post("/tasks/{task_id}/approve")
 def approve_task_api(task_id: str):

@@ -44,11 +44,18 @@ class TestRetryTask(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "缺少 conversation_id"):
             retry_task("task_old")
 
+    @patch("src.service.task_service.record_assistant_reply")
+    @patch("src.service.task_service.create_retry_task_atomically")
     @patch("src.service.task_service.run_workflow")
     @patch("src.service.task_service.load_workflow_state")
-    def test_retry_creates_new_task(self, mock_load, mock_run):
+    def test_retry_creates_new_task(
+        self, mock_load, mock_run, mock_create, mock_reply
+    ):
         mock_load.return_value = self.original_state
         mock_run.side_effect = lambda state: state
+        # 任务创建与对话回写都落库，单测里必须打桩，否则会连真实 MySQL
+        mock_create.side_effect = lambda task_id, state: (state, True)
+        mock_reply.return_value = None
 
         result = retry_task("task_old")
 
